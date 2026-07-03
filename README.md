@@ -5,9 +5,26 @@ Adding custom metadata to an enum is easy, you just create an `Attribute` and ap
 **Using** that metadata at runtime, however, has always been more tricky. The 'easiest' way is to use the `GetCustomAttributes`
 method in the Reflection API, but it's not succinct or performant.
 
-That's the problem this library aims to solve, using Source Generation and Extension members to make your metadata
-quick and easy to use whilst avoiding the performance penalties of Reflection and even making it Native AOT friendly
+That's the problem this library aims to solve, using Source Generation and
+[Extension Members](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/extension-methods) to make your
+metadata quick and easy to use whilst avoiding the performance penalties of Reflection and even making it Native AOT friendly
 in the process.
+
+![Static Badge](https://img.shields.io/badge/-8%2B-blue?logo=dotnet&logoColor=white&labelColor=%23512BD4)
+![Static Badge](https://img.shields.io/badge/C%23-14%2B-blue?labelColor=%23512BD4)
+![GitHub License](https://img.shields.io/github/license/damienhoneyford/CustomEnumMetadata)
+[![NuGet Version](https://img.shields.io/nuget/v/%20Dahonoss.CustomEnumMetadata)](https://www.nuget.org/packages/Dahonoss.CustomEnumMetadata)
+
+
+### How to get it
+
+Simply add the NuGet Package to the Project(s) with your enum(s):
+```
+dotnet add package Dahonoss.CustomEnumMetadata
+```
+
+> 📝 Because this package is a Source Generator, you will need to add it directly to **any** project you have enums in
+> that you want to include the additional functionality for.
 
 ### Simple Example
 ```csharp
@@ -46,7 +63,9 @@ var shade = attribute?.Shades.First();
 var shade = Color.Green.GetShades().First();
 
 ```
-## Usage
+## Detailed Usage
+
+The following Attributes are defined by this package and will be available in any Project you add it to.
 
 ### HasCustomMetadataAttribute
 
@@ -99,9 +118,12 @@ Applying this Attribute to your own Attribute class makes it implicitly availabl
 that you don't have to specify its type on the `HasCustomMetadataAttribute`.  Any valid properties* on it will
 be made available as metadata on your enumerated type.
 
+Originally your Custom Metadata Providers had to reside in the same Assembly as your enumerated types, but this
+restriction was removed in v1.0.1.
+
 ### AlternativeIdentifierAttribute
 
-Applying this Attribute to a `string` or `string` array property on your Metadata Provider class causes several
+Applying this Attribute to a `string` or `string[]` property on your Metadata Provider class causes several
 additional methods to be included in the generated Extension class that allow the metadata values to be used as
 though they were textual identifiers which can be used to look-up values from the enumerated type.
 
@@ -135,19 +157,23 @@ var primaryShade = color.GetShade();  // "Forest"
 var allShades = color.GetShades();    // ["Forest", "Lime"]
 ```
 
-### MetadataValueAttribute
+> 📝 `Parse` and `TryParse` methods are generated for both `string` and `ReadOnlySpan<char>` inputs, mirroring
+> the capabilities of the standard `Enum.Parse` and `Enum.TryParse` functionality.
+
+### MetadataValueAttribute / MetadataValueAttribute\<T>
 
 This Attribute allows you to customise the generated code for the associated metadata value, including changing the
 resulting Type of the metadata.
 
 The following options can be specified on the `MetadataValueAttribute`:
 
-#### Type
+#### Type / Type Argument
 
 Since enumerated types have [limitations on what data they can contain](https://learn.microsoft.com/en-us/dotnet/standard/attributes/applying-attributes#valid-attribute-arguments)
-the Type property allows you to convert a metadata value in `string` format to an otherwise unsupported Type, e.g. a
-`decimal`, `Guid`, `DateTime`, etc.  It works via the [`IParsable<TSelf>`](https://learn.microsoft.com/en-us/dotnet/api/system.iparsable-1)
-interface, meaning that the Type specified has to implement this interface, otherwise a compile time error will be raised.
+the Type property (Type argument on `MetadataValueAttribute<T>`) allows you to convert a metadata value in `string` format
+to an otherwise unsupported Type, e.g. a `decimal`, `Guid`, `DateTime`, etc.  It works via the
+[`IParsable<TSelf>`](https://learn.microsoft.com/en-us/dotnet/api/system.iparsable-1) interface, meaning that the Type
+specified has to implement this interface, otherwise a compile time error will be raised.
 
 > 📝 A number of conversions for in-built types are done at compile-time*, reducing the cost of them when using the values
 > at runtime.
@@ -162,7 +188,7 @@ public class AdditionalInfoAttribute : Attribute
     [MetadataValue(Type = typeof(System.Net.IPAddress)]
     public string IpAddress { get; set; }
 
-    [MetadataValue(Type = typeof(TimeOnly))]
+    [MetadataValue<TimeOnly>]
     public string[] OffPeakHours { get; set; }
 }
 
@@ -217,9 +243,28 @@ to be used during conversions.
     You can convert to any type that implements `IParsable<TSelf>`, so you could create a `Dictionary`-derivative or custom class that
     implements it and use that as a conversion target, but it may not be the most performant as it would call your `IParsable`'s `Parse`
     method every time you read that metdata at runtime.
-10. *Why does it require C# 13 or higher?*  
+10. *Why does it require C# 14 or higher?*  
     Due to the fact it uses [Extension Members](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/classes-and-structs/extension-methods)
     which were only added to the language in v14.
 11. *Do I need to use .NET 10 in order to use this functionality?*  
-    Strictly speaking, no.  It is possible to use target an older version of .NET, but you would have to explicitly set the `LaguageVersion` of
-    your project to 14 or higher, or use `latest` AND build with the .NET 10 SDK.
+    Strictly speaking, no.  It is possible to target an older version of .NET, but you would have to build with the .NET 10 SDK and explicitly set the
+    `LaguageVersion` of your project to 14 or higher, or use `latest`.  This definitely works on .NET 9 and 8, possibly with earlier versions too but
+    since earlier versions are no-longer officially supported any more I cannot guarantee that.
+
+## Revision History
+
+### Version 1.0.1
+
+- Added `MetadataValueAttribute<T>`, which provides a more succinct way of declaring type conversions for your metadata
+- Added support for Custom Metadata Providers declared in other Assemblies
+- Minor fixes
+- More unit tests
+
+### Version 1.0.0
+
+- Initial version
+
+## Notes
+
+- The icon used for the package is from [Flaticon](https://www.flaticon.com/free-icons/metadata)
+- Various code files and snippets included within this package are from Open Source projects

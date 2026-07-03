@@ -35,6 +35,7 @@ public sealed partial class CustomEnumMetadataGenerator : IIncrementalGenerator
             postInitContext.AddSource($"{CustomMetadataProviderAttributeName}.g.cs", CustomMetadataProviderAttributeClass());
             postInitContext.AddSource($"{AlternativeIdAttributeName}.g.cs", AlternativeIdAttributeClass());
             postInitContext.AddSource($"{MetadataValueAttributeName}.g.cs", MetadataValueAttributeClass());
+            postInitContext.AddSource($"{MetadataValueAttributeName}Generic.g.cs", MetadataValueGenericAttributeClass());
         });
 
         // Lookup some types that we'll need in order to parse the semantic model

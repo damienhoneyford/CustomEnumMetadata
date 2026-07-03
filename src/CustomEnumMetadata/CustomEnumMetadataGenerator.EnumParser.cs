@@ -128,9 +128,21 @@ public partial class CustomEnumMetadataGenerator
 
             foreach (var attr in attributes)
             {
-                if (attr.AttributeClass is not null && _metadataProviders.TryGetValue(attr.AttributeClass.ToDisplayString(DefaultDisplayNameFormat), out var metadataProvider))
+                if (attr.AttributeClass is not null)
                 {
-                    metadata.AddRange(ParseCustomMetadataAttribute(attr, metadataProvider));
+                    var attributeTypeNameString = attr.AttributeClass.ToDisplayString(DefaultDisplayNameFormat);
+
+                    if (_metadataProviders.TryGetValue(attributeTypeNameString, out var metadataProvider))
+                    {
+                        metadata.AddRange(ParseCustomMetadataAttribute(attr, metadataProvider));
+                    }
+                    else if (MetadataProviderParser.TryParse(attr.AttributeClass, null, _knownTypes, out metadataProvider) && !_metadataProviders.ContainsKey(attributeTypeNameString))
+                    {
+                        // Likely a CustomMetadataProvider defined in a separate Assembly which means we don't know about it
+                        _metadataProviders.Add(attributeTypeNameString, metadataProvider);
+
+                        metadata.AddRange(ParseCustomMetadataAttribute(attr, metadataProvider));
+                    }
                 }
             }
 

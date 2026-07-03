@@ -47,20 +47,56 @@ internal static class IndentedTextWriterExtensions
         }
     }
 
-    private static ConditionalWeakTable<IndentedTextWriter, HashSet<string>> s_inScopeNamespaces = new();
+    private static readonly ConditionalWeakTable<IndentedTextWriter, HashSet<string>> s_inScopeNamespaces = new();
 
     extension(IndentedTextWriter codeWriter)
     {
+        /// <summary>
+        /// Writes the start of a code block to the <see cref="IndentedTextWriter"/> and the
+        /// end of it when the returned <see cref="IndentedBlock"/> is disposed
+        /// </summary>
+        /// <param name="includeTrailingSemicolon">
+        /// Specifies whether a <c>;</c> should be written after the end of the code block
+        /// </param>
+        /// <param name="includeEndingNewLine">
+        /// Specifies whether a new line should be written after the end of the code block
+        /// and the trailing semicolon, if applicable
+        /// </param>
+        /// <returns>
+        /// An <see cref="IDisposable"/> that will write the end of the block upon disposal
+        /// </returns>
         internal IndentedBlock WriteBlock(bool includeTrailingSemicolon = false, bool includeEndingNewLine = true)
         {
             return new(codeWriter, '{', '}', includeTrailingSemicolon, includeEndingNewLine);
         }
 
+        /// <summary>
+        /// Writes teh start of a block to the <see cref="IndentedTextWriter"/> and the
+        /// end of it when the returned <see cref="IndentedBlock"/> is disposed
+        /// </summary>
+        /// <param name="includeTrailingSemicolon">
+        /// Specifies whether a <c>;</c> should be written after the end of the code block
+        /// </param>
+        /// <param name="includeEndingNewLine">
+        /// Specifies whether a new line should be written after the end of the code block
+        /// and the trailing semicolon, if applicable
+        /// </param>
+        /// <returns>
+        /// An <see cref="IDisposable"/> that will write the end of the block upon disposal
+        /// </returns>
         internal IndentedBlock WriteBlock(char openingSymbol, char closingSymbol, bool includeTrailingSemicolon, bool includeEndingNewLine = false)
         {
             return new(codeWriter, openingSymbol, closingSymbol, includeTrailingSemicolon, includeEndingNewLine);
         }
 
+        /// <summary>
+        /// Increases the <see cref="IndentedTextWriter.Indent"/> and will reduce it once
+        /// the returned <see cref="IndentedBlock"/> is disposed
+        /// </summary>
+        /// <returns>
+        /// An <see cref="IDisposable"/> that will reduce the indentation of the
+        /// <see cref="IndentedTextWriter"/> upon disposal
+        /// </returns>
         internal IndentedBlock IndentBlock()
         {
             return new(codeWriter, null, null, false);
@@ -85,6 +121,9 @@ internal static class IndentedTextWriterExtensions
             }
         }
 
+        /// <summary>
+        /// Writes a new line to the <see cref="IndentedTextWriter"/> without any indentation
+        /// </summary>
         internal void WriteEmptyLine()
         {
             codeWriter.WriteLineNoTabs(string.Empty);
@@ -174,6 +213,9 @@ internal static class IndentedTextWriterExtensions
             codeWriter.Write("UL");
         }
 
+        /// <summary>
+        /// Writes the pre-formatted text to the <see cref="IndentedTextWriter"/>
+        /// </summary>
         internal void WritePreformatted(string preformattedText)
         {
             var textSpan = preformattedText.AsSpan();
@@ -185,10 +227,10 @@ internal static class IndentedTextWriterExtensions
                     var newlinePos = textSpan.IndexOf('\n');
                     if (newlinePos >= 0)
                     {
-                        var line = textSpan.Slice(0, newlinePos).TrimEnd('\r');
+                        var line = textSpan[..newlinePos].TrimEnd('\r');
                         textSpan = newlinePos + 1 > textSpan.Length
                             ? []
-                            : textSpan.Slice(newlinePos + 1);
+                            : textSpan[(newlinePos + 1)..];
 
                         if (line.Length <= buffer.Length)
                         {
@@ -218,12 +260,38 @@ internal static class IndentedTextWriterExtensions
             }
         }
 
+        /// <summary>
+        /// Writes the pre-formatted text to the <see cref="IndentedTextWriter"/>,
+        /// followed by a new line
+        /// </summary>
         internal void WritePreformattedLine(string preformattedText)
         {
             codeWriter.WritePreformatted(preformattedText);
             codeWriter.WriteLine();
         }
 
+        /// <summary>
+        /// Writes a <see cref="TypeName"/> to the <see cref="IndentedTextWriter"/>,
+        /// formatted according to the given <paramref name="format"/> string
+        /// </summary>
+        /// <param name="typeName">
+        /// Specifies the <see cref="TypeName"/> to write
+        /// </param>
+        /// <param name="format">
+        /// Specifies how to format the <see cref="TypeName"/>, which should be one of the following:
+        /// <list type="bullet">
+        /// <item><c>n</c> - Namespace Only, excluding the Global namespace</item>
+        /// <item><c>N</c> - Namespace Only, including the Global namespace</item>
+        /// <item><c>t/T</c> - Type Name Only, including any Generic arguments/Array specification</item>
+        /// <item><c>f</c> - Fully Qualified, excluding the Global namespace</item>
+        /// <item><c>F</c> - Fully Qualified, including the Global namespace</item>
+        /// <item><c>m</c> - Minimally Qualified, excluding the Global namespace</item>
+        /// <item><c>M</c> - Minimally Qualified, including the Global namespace</item>
+        /// </list>
+        /// </param>
+        /// <exception cref="FormatException">
+        /// If <paramref name="format"/> is not a recognised format string
+        /// </exception>
         internal void WriteTypeName(TypeName typeName, string format)
         {
             switch (format)
@@ -239,9 +307,15 @@ internal static class IndentedTextWriterExtensions
                     codeWriter.WriteTypeNameParts(typeName, null, NamespaceKind.None);
                     break;
                 case "f":
-                    codeWriter.WriteTypeName(typeName, true);
+                    codeWriter.Write(typeName.GetFullName(true));
                     break;
                 case "F":
+                    codeWriter.Write(typeName.GetFullName());
+                    break;
+                case "m":
+                    codeWriter.WriteTypeName(typeName, true);
+                    break;
+                case "M":
                     codeWriter.WriteTypeName(typeName);
                     break;
                 default:
@@ -249,6 +323,22 @@ internal static class IndentedTextWriterExtensions
             }
         }
 
+        /// <summary>
+        /// Writes a minimally-qualified <see cref="TypeName"/> to the <see cref="IndentedTextWriter"/>
+        /// </summary>
+        /// <param name="typeName">
+        /// Specifies the <see cref="TypeName"/> to write
+        /// </param>
+        /// <param name="omitGlobalNamespace">
+        /// Specifies whether the Global namespace (<c>global::</c>) should be omitted
+        /// </param>
+        /// <remarks>
+        /// The <see cref="TypeName"/> is reduced to its shortest form by using in-scope
+        /// namespaces to qualify it instead
+        /// </remarks>
+        /// <see cref="ImportNamespace(IndentedTextWriter, string)"/>
+        /// <see cref="WriteNamespaceStatement(IndentedTextWriter, string)"/>
+        /// <see cref="SetGlobalNamespaces(IndentedTextWriter, ImmutableArray{string})"/>
         internal void WriteTypeName(TypeName typeName, bool omitGlobalNamespace = false)
         {
             if (!s_inScopeNamespaces.TryGetValue(codeWriter, out var inScopeNamespaces))
@@ -315,11 +405,26 @@ internal static class IndentedTextWriterExtensions
             }
         }
 
+        /// <summary>
+        /// Specifies an <see cref="ImmutableArray{T}"/> of namespaces which are
+        /// globally available and should be added to the internal list of in-scope
+        /// namespaces
+        /// </summary>
+        /// <param name="globalNamespaces">
+        /// Specifies the global namespaces
+        /// </param>
         internal void SetGlobalNamespaces(ImmutableArray<string> globalNamespaces)
         {
             _ = s_inScopeNamespaces.GetValue(codeWriter, _ => [.. globalNamespaces]);
         }
 
+        /// <summary>
+        /// Writes a <c>using</c> keyword along with the given <paramref name="namespaceName"/>
+        /// and adss it to the internal list of in-scope namespaces
+        /// </summary>
+        /// <param name="namespaceName">
+        /// Specifies the namespace to import
+        /// </param>
         internal void ImportNamespace(string namespaceName)
         {
             var inScopeNamespaces = s_inScopeNamespaces.GetOrCreateValue(codeWriter);
@@ -327,6 +432,13 @@ internal static class IndentedTextWriterExtensions
                 codeWriter.WritePreformattedLine($"using {namespaceName};");
         }
 
+        /// <summary>
+        /// Writes the <c>namespace</c> keyword along with the given <paramref name="namespaceName"/>
+        /// and adds it to the internal list of in-scope namespaces
+        /// </summary>
+        /// <param name="namespaceName">
+        /// Specifies the namespace name
+        /// </param>
         internal void WriteNamespaceStatement(string namespaceName)
         {
             codeWriter.WritePreformattedLine($"namespace {namespaceName};");
@@ -347,6 +459,10 @@ internal static class IndentedTextWriterExtensions
 
     private enum NamespaceKind { Default, OmitGlobal, None };
 
+    /// <summary>
+    /// Provides an Interpolated String Handler that writes directly to a <see cref="IndentedTextWriter"/>,
+    /// reducing the amount allocations needed
+    /// </summary>
     [InterpolatedStringHandler]
 #pragma warning disable CS9113 // Parameter is unread.
     internal readonly ref struct LiteralCodeInterpolatedStringHandler(int literalLength, int formattedCount, IndentedTextWriter codeWriter)
@@ -394,6 +510,16 @@ internal static class IndentedTextWriterExtensions
         public override string ToString() => string.Empty;
     }
 
+    /// <summary>
+    /// Writes pre-formatted text directly to the <see cref="IndentedTextWriter"/>
+    /// </summary>
+    /// <param name="codeWriter">
+    /// Specifies the <see cref="IndentedTextWriter"/> to write to
+    /// </param>
+    /// <param name="preformattedCode">
+    /// Specifies the pre-formatted text to write
+    /// </param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "Won't work otherwise")]
     internal static void WritePreformatted(this IndentedTextWriter codeWriter, [InterpolatedStringHandlerArgument(nameof(codeWriter))] LiteralCodeInterpolatedStringHandler preformattedCode)
     {
         // This has to be done as an old-school Extension Method, otherwise we can't
@@ -402,6 +528,16 @@ internal static class IndentedTextWriterExtensions
         // All the work is actually done by the handler though, so this method is a no-op
     }
 
+    /// <summary>
+    /// Writes pre-formatted text directly to the <see cref="IndentedTextWriter"/>, followed by a new line.
+    /// </summary>
+    /// <param name="codeWriter">
+    /// Specifies the <see cref="IndentedTextWriter"/> to write to
+    /// </param>
+    /// <param name="preformattedCode">
+    /// Specifies the pre-formatted text to write
+    /// </param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "Won't work otherwise")]
     internal static void WritePreformattedLine(this IndentedTextWriter codeWriter, [InterpolatedStringHandlerArgument(nameof(codeWriter))] LiteralCodeInterpolatedStringHandler preformattedCode)
     {
         // This has to be done as an old-school Extension Method, otherwise we can't

@@ -78,10 +78,19 @@ public class ImmutableArraySegmentTests
     }
 
     [TestMethod]
-    public void AsSpan_WithValidInputs_ReturnsSameImmutableArrayAsSpan()
+    public void AsSpan_WithValidInputs_ReturnsImmutableArrayAsSpan()
     {
         var segmentSpan = values.Segment(0, 5).AsSpan(0, 5);
         var span = values.AsSpan(0, 5);
+
+        Assert.IsTrue(span.SequenceEqual(segmentSpan));
+    }
+
+    [TestMethod]
+    public void AsSpan_ReturnsImmutableArrayAsSpan()
+    {
+        var segmentSpan = values.Segment(0).AsSpan();
+        var span = values.AsSpan();
 
         Assert.IsTrue(span.SequenceEqual(segmentSpan));
     }
@@ -102,5 +111,37 @@ public class ImmutableArraySegmentTests
     public void AsSpan_WithInvalidOffsetAndCount_Throws()
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => values.Segment(0, 5).AsSpan(-2, 19));
+    }
+
+    [TestMethod]
+    public void IsDefault_WithDefault_ReturnsTrue()
+    {
+        ImmutableArraySegment<int> segment = default;
+
+        Assert.IsTrue(segment.IsDefault);
+    }
+
+    [TestMethod]
+    public void IsDefault_WithNonDefault_ReturnsFalse()
+    {
+        ImmutableArraySegment<int> segment = values;
+
+        Assert.IsFalse(segment.IsDefault);
+    }
+
+    [TestMethod]
+    public void IsEmpty_WithEmpty_ReturnsTrue()
+    {
+        ImmutableArraySegment<int> segment = ImmutableArray.Create(Span<int>.Empty);
+
+        Assert.IsTrue(segment.IsEmpty);
+    }
+
+    [TestMethod]
+    public void IsEmpty_WithNonEmpty_ReturnsFalse()
+    {
+        ImmutableArraySegment<int> segment = values;
+
+        Assert.IsFalse(segment.IsEmpty);
     }
 }

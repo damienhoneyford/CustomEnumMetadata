@@ -70,6 +70,33 @@ public partial class CustomEnumMetadataGenerator
         }
         """;
 
+    private const string MetadataValueAttributeCommonProperties = $$"""
+            /// <summary>
+            /// Specifies the name of the culture to use for conversion operations, or
+            /// <see langword="null" /> to use <see cref="System.Globalization.CultureInfo.CurrentCulture" />
+            /// </summary>
+            /// <remarks>
+            /// The default value is <see langword="null" />, meaning that the
+            /// <see cref="System.Globalization.CultureInfo.CurrentCulture" /> is used.
+            /// <para>
+            /// When <see langword="null" /> and the <see cref="{{MetadataValueAttributeRuntimeOnlyConversionOptionName}}" />
+            /// option is not set, the Current Culture at the point of compilation is used,
+            /// regardless of whether the conversion actually happens at compilation or runtime.
+            /// </para>
+            /// </remarks>
+            public string? {{MetadataValueAttributeCultureNameOptionName}} { get; set; }
+        
+            /// <summary>
+            /// Specifies whether the conversion should always happen at runtime or whether
+            /// it is allowed to be done during the compilation process if supported.
+            /// </summary>
+            /// <remarks>
+            /// The default value is <see langword="false" />, meaning that conversions may
+            /// be done during compilation if supported.
+            /// </remarks>
+            public bool {{MetadataValueAttributeRuntimeOnlyConversionOptionName}} { get; set; }
+        """;
+
     private static string MetadataValueAttributeClass() => $$"""
         #nullable enable
 
@@ -94,30 +121,30 @@ public partial class CustomEnumMetadataGenerator
             /// </remarks>
             public System.Type? {{MetadataValueAttributeTypeOptionName}} { get; set; }
 
-            /// <summary>
-            /// Specifies the name of the culture to use for conversion operations, or
-            /// <see langword="null" /> to use <see cref="System.Globalization.CultureInfo.CurrentCulture" />
-            /// </summary>
-            /// <remarks>
-            /// The default value is <see langword="null" />, meaning that the
-            /// <see cref="System.Globalization.CultureInfo.CurrentCulture" /> is used.
-            /// <para>
-            /// When <see langword="null" /> and the <see cref="{{MetadataValueAttributeRuntimeOnlyConversionOptionName}}" />
-            /// option is not set, the Current Culture at the point of compilation is used,
-            /// regardless of whether the conversion actually happens at compilation or runtime.
-            /// </para>
-            /// </remarks>
-            public string? {{MetadataValueAttributeCultureNameOptionName}} { get; set; }
+        {{MetadataValueAttributeCommonProperties}}
+        }
+        """;
 
-            /// <summary>
-            /// Specifies whether the conversion should always happen at runtime or whether
-            /// it is allowed to be done during the compilation process if supported.
-            /// </summary>
-            /// <remarks>
-            /// The default value is <see langword="false" />, meaning that conversions may
-            /// be done during compilation if supported.
-            /// </remarks>
-            public bool {{MetadataValueAttributeRuntimeOnlyConversionOptionName}} { get; set; }
+
+    private static string MetadataValueGenericAttributeClass() => $$"""
+        #nullable enable
+
+        namespace {{AttributeNamespace}};
+
+        /// <summary>
+        /// Allows customisation of the associated metadata value
+        /// </summary>
+        /// <typeparam name="T">
+        /// Specifies the Type to convert this metadata value in to, which must implement
+        /// the <see cref="System.IParsable{TSelf}" /> interface
+        /// </typeparam>
+        [Microsoft.CodeAnalysis.Embedded]
+        [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
+        [System.AttributeUsage(System.AttributeTargets.Property, AllowMultiple = false, Inherited = true)]
+        internal sealed class {{MetadataValueAttributeName}}<T> : System.Attribute
+            where T : System.IParsable<T>
+        {
+        {{MetadataValueAttributeCommonProperties}}
         }
         """;
 }

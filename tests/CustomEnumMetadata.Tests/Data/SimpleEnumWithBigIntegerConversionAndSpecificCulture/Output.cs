@@ -2,7 +2,7 @@
 
 using System.Collections.Immutable;
 
-[System.CodeDom.Compiler.GeneratedCode("Dahonoss.CustomEnumMetadata", "0.1.0.0")]
+[System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
 public static class SimpleEnumWithBigIntegerConversionAndSpecificCultureExtensions
 {
     private static readonly System.Globalization.CultureInfo _conversionCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");

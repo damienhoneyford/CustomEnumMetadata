@@ -2,7 +2,7 @@
 
 using System.Collections.Immutable;
 
-[System.CodeDom.Compiler.GeneratedCode("Dahonoss.CustomEnumMetadata", "0.1.0.0")]
+[System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
 public static class SimpleEnumWithMultipleAltIdsExtensions
 {
     extension(SimpleEnumWithMultipleAltIds enumValue)

@@ -4,7 +4,7 @@
 [CustomMetadataProvider]
 public class MyMetadataAttribute : System.Attribute
 {
-    [MetadataValue(Type = typeof(System.DateTime))]
+    [MetadataValue<System.DateTime>]
     public required string AssociatedDate { get; set; }
 }
 

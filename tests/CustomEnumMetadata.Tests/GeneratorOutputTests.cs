@@ -1,6 +1,4 @@
-﻿using Microsoft.CodeAnalysis.CSharp;
-
-namespace Dahonoss.CustomEnumMetadata.Tests;
+﻿namespace Dahonoss.CustomEnumMetadata.Tests;
 
 [TestClass]
 public class GeneratorOutputTests : GeneratorTestsBase
@@ -20,7 +18,7 @@ public class GeneratorOutputTests : GeneratorTestsBase
     {
         var result = ExecuteGenerator(inputCode);
         var generatedContent = result.GeneratedTrees.SingleOrDefault(t => t.FilePath.StartsWith(BaseGeneratorOutputPath) && t.FilePath.EndsWith($"{dataId}.g.cs"));
-        var expectedOutput = CSharpSyntaxTree.ParseText(expectedOutputCode, cancellationToken: TestContext.CancellationToken);
+        var expectedOutput = CreateSyntaxTree(expectedOutputCode);
 
         Assert.IsEmpty(result.Diagnostics);
         Assert.IsNotNull(generatedContent);
@@ -33,7 +31,7 @@ public class GeneratorOutputTests : GeneratorTestsBase
     {
         var result = ExecuteGenerator(input);
         var generatedContent = result.GeneratedTrees.SingleOrDefault(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\SimpleEnumToTestDataType.g.cs");
-        var expectedOutput = CSharpSyntaxTree.ParseText(output, cancellationToken: TestContext.CancellationToken);
+        var expectedOutput = CreateSyntaxTree(output);
 
         Assert.IsEmpty(result.Diagnostics);
         Assert.IsNotNull(generatedContent);
@@ -62,13 +60,13 @@ public class GeneratorOutputTests : GeneratorTestsBase
         compilation = compilation.WithOptions(compilation.Options.WithNullableContextOptions(Microsoft.CodeAnalysis.NullableContextOptions.Enable));
 
         var driver = CreateDriver(trackSteps: true)
-            .RunGenerators(compilation);
+            .RunGenerators(compilation, TestContext.CancellationToken);
 
         var firstResult = driver.GetRunResult().Results.Single();
 
         compilation = compilation.AddSyntaxTrees(CreateSyntaxTree("// Non-affecting Source Code"));
 
-        driver = driver.RunGenerators(compilation);
+        driver = driver.RunGenerators(compilation, TestContext.CancellationToken);
 
         var result = driver.GetRunResult().Results.Single();
         var modifiedOutputs = result
@@ -78,5 +76,25 @@ public class GeneratorOutputTests : GeneratorTestsBase
             .Where(static output => output.Reason == Microsoft.CodeAnalysis.IncrementalStepRunReason.Modified);
 
         Assert.IsEmpty(modifiedOutputs);
+    }
+
+    [TestMethod]
+    public void Generator_WithExternallyDeclaredCustomMetadataProvider_EmitsCorrectCode()
+    {
+        var (input, output) = GeneratorTestDataAttribute.GetData("ExternallyDeclaredMetadataProvider");
+
+        var compilation = CreateCompilation(CreateSyntaxTree(input))
+            .AddReferences(Microsoft.CodeAnalysis.MetadataReference.CreateFromFile(".\\Dahonoss.CustomEnumMetadata.Tests.Common.dll"));
+
+        var driver = CreateDriver()
+            .RunGenerators(compilation, TestContext.CancellationToken);
+
+        var result = driver.GetRunResult();
+        var generatedContent = result.GeneratedTrees.SingleOrDefault(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\TestEnum.g.cs");
+        var expectedOutput = CreateSyntaxTree(output);
+
+        Assert.IsEmpty(result.Diagnostics);
+        Assert.IsNotNull(generatedContent);
+        Assert.IsTrue(expectedOutput.IsEquivalentTo(generatedContent));
     }
 }

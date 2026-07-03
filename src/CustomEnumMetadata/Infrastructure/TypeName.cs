@@ -5,6 +5,10 @@ using System.Runtime.CompilerServices;
 
 namespace Dahonoss.CustomEnumMetadata.Infrastructure;
 
+/// <summary>
+/// Represents the name of a Type, potentially including any qualifying Namespace,
+/// along with some basic information about it
+/// </summary>
 internal sealed class TypeName : IFormattable
 {
     private static readonly TypeName GenericTypeParameterT = new(ImmutableArray.Create(TypeNamePart.GenericTypeParameterT), default, "T", SpecialType.None, TypeKind.TypeParameter, default);
@@ -34,9 +38,25 @@ internal sealed class TypeName : IFormattable
         HasNamespace = !namespaceNameRange.Equals(default);
     }
 
+    /// <summary>
+    /// Gets the name of the Type
+    /// </summary>
     public string Name { get; }
+
+    /// <summary>
+    /// Gets a value which indicates whether the associated Type is 'well known' or
+    /// has special significance within the framework
+    /// </summary>
     public SpecialType SpecialType { get; }
+
+    /// <summary>
+    /// Gets a value which indicates what kind the associated Type is
+    /// </summary>
     public TypeKind TypeKind { get; }
+
+    /// <summary>
+    /// Gets a value which indicates the number of dimensions in an Array Type
+    /// </summary>
     public int Rank
     {
         get => TypeKind == TypeKind.Array
@@ -44,23 +64,89 @@ internal sealed class TypeName : IFormattable
             : throw new InvalidOperationException();
         init;
     }
+
+    /// <summary>
+    /// Gets a value which indicates the number of Generic Arguments the Type has
+    /// </summary>
     public int Arity => GenericArguments.Length;
 
+    /// <summary>
+    /// Gets the <see cref="TypeName"/> of the Type that contains the Type represented
+    /// by this <see cref="TypeName"/>, if it is a Nested Type
+    /// </summary>
     public TypeName? ContainingType { get; init; }
+
+    /// <summary>
+    /// Gets the <see cref="TypeName"/> of the Generic Definition (if any) for the Type
+    /// represented by this <see cref="TypeName"/>
+    /// </summary>
     public TypeName? OriginalDefinition { get; init; }
+
+    /// <summary>
+    /// Gets an <see cref="ImmutableArray{T}"/> containing the <see cref="TypeName"/> for
+    /// each of the Generic Arguments or Parameters if this is a Generic Definition
+    /// </summary>
     public ImmutableArray<TypeName> GenericArguments { get; }
+
+    /// <summary>
+    /// Gets a value which indicates the nullability of the <see cref="TypeName"/> if it
+    /// is a Reference Type
+    /// </summary>
     public NullableAnnotation NullableAnnotation { get; init; }
+
+    /// <summary>
+    /// Gets the <see cref="TypeName"/> of the Element if this is an Array Type or
+    /// <see langword="null"/> otherwise
+    /// </summary>
     public TypeName? ElementTypeName { get; init; }
 
+    /// <summary>
+    /// Denotes whether this <see cref="TypeName"/> represents an Array Type
+    /// </summary>
     [MemberNotNullWhen(true, nameof(ElementTypeName))]
     public bool IsArray { get; }
+
+    /// <summary>
+    /// Denotes whether this <see cref="TypeName"/> represents a Generic Type
+    /// </summary>
     public bool IsGeneric { get; }
+
+    /// <summary>
+    /// Denotes whether this <see cref="TypeName"/> represents the Definition
+    /// of a Generic Type or whether it is a Constructed Generic Type
+    /// </summary>
     public bool IsGenericDefinition { get; }
+
+    /// <summary>
+    /// Denotes whether this <see cref="TypeName"/> represents a Nested Type
+    /// </summary>
     public bool IsNested => ContainingType is not null;
+
+    /// <summary>
+    /// Denotes whether this <see cref="TypeName"/> represents a Value Type
+    /// </summary>
     public bool IsValueType => TypeKind is TypeKind.Struct or TypeKind.Enum;
+
+    /// <summary>
+    /// Denotes whether this <see cref="TypeName"/> represents a Reference Type
+    /// </summary>
     public bool IsReferenceType => !IsValueType;
+
+    /// <summary>
+    /// Denotes whether this <see cref="TypeName"/> has a Namespace
+    /// </summary>
     public bool HasNamespace { get; }
 
+    /// <summary>
+    /// Gets the Fully Qualified name for this <see cref="TypeName"/>, optionally
+    /// excluding the Global Namespace
+    /// </summary>
+    /// <param name="omitGlobalNamespace">
+    /// Specifies whether to exclude the Global Namespace
+    /// </param>
+    /// <returns>
+    /// A <see cref="string"/> representation of the <see cref="TypeName"/>
+    /// </returns>
     public string GetFullName(bool omitGlobalNamespace = false)
     {
         if (IsGeneric && OriginalDefinition?.SpecialType == SpecialType.System_Nullable_T && Arity == 1)
@@ -84,10 +170,18 @@ internal sealed class TypeName : IFormattable
         return string.Concat(parts);
     }
 
+    /// <summary>
+    /// Gets the name for this <see cref="TypeName"/>, excluding the Namespace but
+    /// including any Generic arguments (or parameters) and Array specifiers
+    /// </summary>
+    /// <returns>
+    /// A <see cref="string"/> representation of the <see cref="TypeName"/>, sans
+    /// the Namespace
+    /// </returns>
     public string GetTypeNameOnly()
     {
         if (IsGeneric && OriginalDefinition?.SpecialType == SpecialType.System_Nullable_T && Arity == 1)
-            return $"{GenericArguments[0].GetFullName()}?";
+            return $"{GenericArguments[0].GetTypeNameOnly()}?";
 
         if (!HasNamespace)
             return GetFullName();
@@ -97,6 +191,17 @@ internal sealed class TypeName : IFormattable
         return string.Concat(parts);
     }
 
+    /// <summary>
+    /// Gets the Namespace for this <see cref="TypeName"/>, if any, optionally
+    /// excluding the Global Namespace
+    /// </summary>
+    /// <param name="omitGlobalNamespace">
+    /// Specifies whether to exclude the Global Namespace
+    /// </param>
+    /// <returns>
+    /// A <see cref="string"/> representation of the Namespace of this
+    /// <see cref="TypeName"/>
+    /// </returns>
     public string? GetNamespaceName(bool omitGlobalNamespace = false)
     {
         if (!HasNamespace)
@@ -110,8 +215,27 @@ internal sealed class TypeName : IFormattable
         return string.Concat(ns);
     }
 
+    /// <summary>
+    /// Creates an Array <see cref="TypeName"/> using this <see cref="TypeName"/>
+    /// as the Element
+    /// </summary>
+    /// <param name="dimensions">
+    /// Specifies the number of dimensions in the Array
+    /// </param>
+    /// <returns>
+    /// A new <see cref="TypeName"/> which represents an Array of the Type
+    /// of this <see cref="TypeName"/>
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// If the specified number of <paramref name="dimensions"/> is invalid
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// If the current <see cref="TypeName"/> is already for an Array Type
+    /// </exception>
     public TypeName MakeArrayTypeName(int dimensions = 1)
     {
+        if (dimensions <= 0 || dimensions >= 32)
+            throw new ArgumentOutOfRangeException();
         if (IsArray)
             throw new InvalidOperationException();
 
@@ -133,6 +257,23 @@ internal sealed class TypeName : IFormattable
         };
     }
 
+    /// <summary>
+    /// Creates a Generic <see cref="TypeName"/> using the given <paramref name="genericArguments"/>
+    /// </summary>
+    /// <param name="genericArguments">
+    /// Specifies one or more <see cref="TypeName"/>s to use as Generic
+    /// arguments
+    /// </param>
+    /// <returns>
+    /// A new <see cref="TypeName"/> which represents the current Generic Type with the
+    /// specified <paramref name="genericArguments"/>
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// If this <see cref="TypeName"/> is not Generic or doesn't have an <see cref="OriginalDefinition"/>
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// If the number of arguments specified does not equal the number required
+    /// </exception>
     public TypeName MakeGenericTypeName(params IReadOnlyList<TypeName> genericArguments)
     {
         if (!IsGeneric)
@@ -252,7 +393,7 @@ internal sealed class TypeName : IFormattable
 
     public override string ToString() => GetFullName();
 
-    public string? ToString(string format, IFormatProvider _)
+    public string? ToString(string format, IFormatProvider? formatProvider)
     {
         return format switch
         {

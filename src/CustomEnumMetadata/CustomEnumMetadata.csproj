@@ -12,11 +12,19 @@
     <Title>Custom Metadata for your Enums</Title>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageTags>enum;metadata</PackageTags>
+    <PackageTags>enum;enumeration;metadata;attribute;attributes;reflection;aot</PackageTags>
     <Description>Add powerful Metadata for your Enumerated Types that's easy and fast to access at runtime.</Description>
     <Copyright>Copyright (c) Damien Honeyford 2026</Copyright>
-	<VersionPrefix>1.0.0</VersionPrefix>
+	<VersionPrefix>1.0.1</VersionPrefix>
 	<IncludeBuildOutput>false</IncludeBuildOutput>
+	<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	<PackageProjectUrl>https://github.com/damienhoneyford/CustomEnumMetadata</PackageProjectUrl>
+	<RepositoryUrl>https://github.com/damienhoneyford/CustomEnumMetadata</RepositoryUrl>
+	<PackageIcon>Package_Icon.png</PackageIcon>
+	<PackageReleaseNotes>- Added MetadataValueAttribute&lt;T&gt;, which provides a more succinct way of declaring type conversions for your metadata
+- Added support for Custom Metadata Providers declared in other Assemblies
+- Minor fixes
+- More unit tests</PackageReleaseNotes>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
@@ -30,6 +38,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+	<None Include="..\..\Package_Icon.png">
+	  <Pack>True</Pack>
+	  <PackagePath>\</PackagePath>
+	</None>
 	<None Include="..\..\README.md" Pack="true" PackagePath="/" />
 	<None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
   </ItemGroup>

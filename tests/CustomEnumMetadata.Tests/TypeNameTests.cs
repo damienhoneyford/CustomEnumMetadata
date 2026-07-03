@@ -19,9 +19,21 @@ public class TypeNameTests : GeneratorTestsBase
         var typeName = TypeName.Parse(stringArrayType);
 
         Assert.IsTrue(typeName.IsArray);
+        Assert.AreEqual(1, typeName.Rank);
         Assert.IsNotNull(typeName.ElementTypeName);
         Assert.AreEqual(Microsoft.CodeAnalysis.SpecialType.System_String, typeName.ElementTypeName.SpecialType);
         Assert.IsTrue(typeName.Equals(stringArrayType));
+    }
+
+    [TestMethod]
+    public void Rank_WhenNotArray_Throws()
+    {
+        var compilation = CreateCompilation();
+        var type = compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_String);
+
+        var typeName = TypeName.Parse(type);
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => typeName.Rank);
     }
 
     [TestMethod]
@@ -143,6 +155,22 @@ public class TypeNameTests : GeneratorTestsBase
     [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
+    public void MakeNullable_WithNullableValueType_ReturnsSelf(bool isNullable)
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_Int32);
+
+        var typeName = TypeName
+            .Parse(type)
+            .MakeNullable(isNullable);
+
+        Assert.IsTrue(ReferenceEquals(typeName, typeName.MakeNullable(isNullable)));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
     public void MakeNullable_WithReferenceType_ReturnsCorrectlyAnnotatedTypeName(bool isNullable)
     {
         var compilation = CreateCompilation();
@@ -161,5 +189,181 @@ public class TypeNameTests : GeneratorTestsBase
             : Microsoft.CodeAnalysis.NullableAnnotation.NotAnnotated, typeName.NullableAnnotation);
 
         Assert.IsTrue(typeName.Equals(type, true));
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void MakeNullable_NullableReferenceType_ReturnsSelf(bool isNullable)
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_String);
+
+        var typeName = TypeName
+            .Parse(type)
+            .MakeNullable(isNullable);
+
+        Assert.IsTrue(ReferenceEquals(typeName, typeName.MakeNullable(isNullable)));
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(3)]
+    public void MakeArrayTypeName_ReturnsCorrectTypeName(int dimensions)
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_String);
+
+        var typeName = TypeName
+            .Parse(type)
+            .MakeArrayTypeName(dimensions);
+
+        Assert.AreEqual(Microsoft.CodeAnalysis.TypeKind.Array, typeName.TypeKind);
+        Assert.IsTrue(typeName.IsArray);
+        Assert.AreEqual(dimensions, typeName.Rank);
+        Assert.IsNotNull(typeName.ElementTypeName);
+        Assert.IsTrue(typeName.ElementTypeName.Equals(type));
+        Assert.AreEqual(compilation
+            .CreateArrayTypeSymbol(type, dimensions)
+            .ToDisplayString(Microsoft.CodeAnalysis.SymbolDisplayFormat.FullyQualifiedFormat),
+            typeName.ToString());
+    }
+
+    [TestMethod]
+    [DataRow(-5)]
+    [DataRow(0)]
+    [DataRow(32)]
+    public void MakeArrayTypeName_WithInvalidDimension_Throws(int dimensions)
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_String);
+
+        var typeName = TypeName
+            .Parse(type);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => typeName.MakeArrayTypeName(dimensions));
+    }
+
+    [TestMethod]
+    public void MakeArrayTypeName_WithArray_Throws()
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation.CreateArrayTypeSymbol(compilation
+            .GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_String), 1);
+
+        var typeName = TypeName
+            .Parse(type);
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => typeName.MakeArrayTypeName());
+    }
+
+    [TestMethod]
+    public void Equals_WithSourceSymbol_ReturnsTrue()
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_DateTime);
+
+        var typeName = TypeName
+            .Parse(type);
+
+        Assert.IsTrue(typeName.Equals(type));
+    }
+
+    [TestMethod]
+    public void Equals_WithItself_ReturnsTrue()
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_DateTime);
+
+        var typeName = TypeName
+            .Parse(type);
+
+        var secondTypeName = TypeName
+            .Parse(type);
+
+        Assert.AreEqual(typeName, secondTypeName);
+    }
+
+    [TestMethod]
+    public void GetTypeNameOnly_WithGeneric_ReturnsCorrectValue()
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation
+            .GetTypeByMetadataName("System.Collections.Generic.List`1")!
+            .Construct(compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_DateTime));
+
+        var typeName = TypeName.Parse(type, true);
+
+        Assert.AreEqual("List<System.DateTime>", typeName.GetTypeNameOnly());
+    }
+
+    [TestMethod]
+    public void GetTypeNameOnly_WithNullableT_ReturnsCorrectValue()
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation
+            .GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_Nullable_T)
+            .Construct(compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_DateTime));
+
+        var typeName = TypeName.Parse(type, true);
+
+        Assert.AreEqual("DateTime?", typeName.GetTypeNameOnly());
+    }
+
+    [TestMethod]
+    public void GetTypeNameOnly_WithArray_ReturnsCorrectValue()
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation.CreateArrayTypeSymbol(
+                compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_DateTime), 1);
+
+        var typeName = TypeName.Parse(type, true);
+
+        Assert.AreEqual("DateTime[]", typeName.GetTypeNameOnly());
+    }
+
+    [TestMethod]
+    [DataRow("n", true, DisplayName = "Namespace Only (without Global Namespace); Omit Global Namespace")]
+    [DataRow("n", false, DisplayName = "Namespace Only (without Global Namespace)")]
+    [DataRow("N", true, DisplayName = "Namespace Only; Omit Global Namespace")]
+    [DataRow("N", false, DisplayName = "Namespace Only")]
+    [DataRow("t", false, DisplayName = "Type Name Only")]
+    [DataRow("T", false, DisplayName = "Type Name Only")]
+    [DataRow("f", true, DisplayName = "Full Type Name (without Global Namespace); Omit Global Namespace")]
+    [DataRow("f", false, DisplayName = "Full Type Name (without Global Namespace)")]
+    [DataRow("F", true, DisplayName = "Full Type Name; Omit Global Namespace")]
+    [DataRow("F", false, DisplayName = "Full Type Name")]
+    public void ToString_WithFormatSpecifier_ReturnsCorrectValue(string format, bool omitGlobalNamespace)
+    {
+        var compilation = CreateCompilation();
+
+        var type = compilation
+            .GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_Collections_Generic_IEnumerable_T)
+            .Construct(compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_String));
+
+        var typeName = TypeName.Parse(type, omitGlobalNamespace);
+
+        var expected = format switch
+        {
+            "n" => "System.Collections.Generic",
+            "N" when omitGlobalNamespace => "System.Collections.Generic",
+            "N" => "global::System.Collections.Generic",
+            "t" or "T" => "IEnumerable<string>",
+            "f" => "System.Collections.Generic.IEnumerable<string>",
+            "F" when omitGlobalNamespace => "System.Collections.Generic.IEnumerable<string>",
+            "F" => "global::System.Collections.Generic.IEnumerable<string>",
+            _ => throw new InvalidOperationException("Unexpected Format")
+        };
+
+        Assert.AreEqual(expected, typeName.ToString(format, null));
     }
 }

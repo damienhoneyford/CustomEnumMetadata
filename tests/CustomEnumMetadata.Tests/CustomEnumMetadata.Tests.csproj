@@ -6,9 +6,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <UseVSTest>true</UseVSTest>
-	  <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
-	  <AssemblyName>Dahonoss.$(MSBuildProjectName)</AssemblyName>
-	  <RootNamespace>Dahonoss.$(MSBuildProjectName.Replace(" ", "_"))</RootNamespace>
+	<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+	<AssemblyName>Dahonoss.$(MSBuildProjectName)</AssemblyName>
+	<RootNamespace>Dahonoss.$(MSBuildProjectName.Replace(" ", "_"))</RootNamespace>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\CustomEnumMetadata\CustomEnumMetadata.csproj" PrivateAssets="all" ReferenceOutputAssembly="true" OutputItemType="Analyzer" />
+    <ProjectReference Include="..\CustomEnumMetadata.Tests.Common\CustomEnumMetadata.Tests.Common.csproj" />
   </ItemGroup>
 
 </Project>

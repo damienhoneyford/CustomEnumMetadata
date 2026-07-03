@@ -42,6 +42,7 @@ public partial class CustomEnumMetadataGenerator
             CustomMetadataProviderAttribute = GetRequiredTypeName($"{AttributeNamespace}.{CustomMetadataProviderAttributeName}", TypeKind.Class);
             AlternateIdAttribute = GetRequiredTypeName($"{AttributeNamespace}.{AlternativeIdAttributeName}", TypeKind.Class);
             MetadataValueAttribute = GetRequiredTypeName($"{AttributeNamespace}.{MetadataValueAttributeName}", TypeKind.Class);
+            MetadataValueGenericAttribute = GetRequiredTypeName($"{AttributeNamespace}.{MetadataValueAttributeName}`1", TypeKind.Class);
 
             ImmutableArray = GetRequiredTypeName("System.Collections.Immutable.ImmutableArray`1", TypeKind.Struct);
 
@@ -115,6 +116,7 @@ public partial class CustomEnumMetadataGenerator
         public TypeName CustomMetadataProviderAttribute { get; }
         public TypeName AlternateIdAttribute { get; }
         public TypeName MetadataValueAttribute { get; }
+        public TypeName MetadataValueGenericAttribute { get; }
         public TypeName ImmutableArray { get; }
 
         public LanguageVersion LanguageVersion { get; }

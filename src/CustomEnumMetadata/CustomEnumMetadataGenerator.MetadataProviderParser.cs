@@ -3,6 +3,7 @@ using Dahonoss.CustomEnumMetadata.Infrastructure;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Dahonoss.CustomEnumMetadata;
 
@@ -10,6 +11,21 @@ public partial class CustomEnumMetadataGenerator
 {
     private static class MetadataProviderParser
     {
+        public static bool TryParse(INamedTypeSymbol typeSymbol, SyntaxNode? typeSyntax, KnownTypes knownTypes, [NotNullWhen(true)] out MetadataProvider? provider)
+        {
+            provider = null;
+
+            if (!typeSymbol.IsAttribute())
+                return false;
+
+            var attributes = typeSymbol.GetAttributes();
+            if (attributes.IsDefaultOrEmpty || !attributes.Any(ad => knownTypes.CustomMetadataProviderAttribute.Equals(ad.AttributeClass)))
+                return false;
+
+            provider = Parse(typeSymbol, null, knownTypes);
+            return true;
+        }
+
         public static MetadataProvider Parse(INamedTypeSymbol providerSymbol, SyntaxNode? providerSyntax, KnownTypes knownTypes)
         {
             var properties = providerSymbol
@@ -63,6 +79,24 @@ public partial class CustomEnumMetadataGenerator
                                     runtimeOnlyConversion = requestedRuntimeOnlyConversion;
                                 }
                             }
+                            // We can ignore any requests for conversion to the same type
+                            else if (knownTypes.MetadataValueGenericAttribute.Equals(a.AttributeClass.OriginalDefinition) && a.AttributeClass.TypeArguments[0] is INamedTypeSymbol nts && !SymbolEqualityComparer.Default.Equals(p.Type, nts))
+                            {
+                                convertToType = nts;
+                                flags |= EnumMemberMetadataFlags.HasConversion;
+
+                                var argLookup = a.NamedArguments
+                                    .ToDictionary(static kvp => kvp.Key, static kvp => kvp.Value);
+
+                                if (argLookup.TryGetValue(MetadataValueAttributeCultureNameOptionName, out var typedConstant) && !typedConstant.IsNull && typedConstant.Value is string requestedCultureName)
+                                {
+                                    cultureName = requestedCultureName;
+                                }
+                                if (argLookup.TryGetValue(MetadataValueAttributeRuntimeOnlyConversionOptionName, out typedConstant) && typedConstant.Value is bool requestedRuntimeOnlyConversion)
+                                {
+                                    runtimeOnlyConversion = requestedRuntimeOnlyConversion;
+                                }
+                            }
                             return flags;
                         });
                     MetadataDataType outputDataType = GetOutputDataType(inputDataType, inputTypeName, convertToType, knownTypes, runtimeOnlyConversion, out var outputTypeName);
@@ -77,7 +111,7 @@ public partial class CustomEnumMetadataGenerator
                     {
                         location = syntax.GetLocation().Clone();
                     }
-                    if (cultureName is null && !runtimeOnlyConversion)
+                    if ((flags & EnumMemberMetadataFlags.HasConversion) != 0 && cultureName is null && !runtimeOnlyConversion)
                     {
 #pragma warning disable RS1035 // Do not use APIs banned for analyzers
                         cultureName = System.Globalization.CultureInfo.CurrentCulture.Name;

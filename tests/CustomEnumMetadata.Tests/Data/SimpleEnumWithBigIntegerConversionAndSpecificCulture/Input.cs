@@ -4,7 +4,7 @@
 [CustomMetadataProvider]
 public class MyMetadataAttribute : System.Attribute
 {
-    [MetadataValue(Type = typeof(System.Numerics.BigInteger), CultureName = "de-DE")]
+    [MetadataValue<System.Numerics.BigInteger>(CultureName = "de-DE")]
     public string? AssociatedValue { get; set; }
 }
 

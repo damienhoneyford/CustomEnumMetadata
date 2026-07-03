@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/Solution Items/">
-    <File Path="AnalyzerReleases.Shipped.md" />
     <File Path="README.md" />
+    <File Path="src/CustomEnumMetadata/AnalyzerReleases.Shipped.md" />
+    <File Path="src/CustomEnumMetadata/AnalyzerReleases.Unshipped.md" />
   </Folder>
   <Project Path="src/CustomEnumMetadata/CustomEnumMetadata.csproj" />
+  <Project Path="tests/CustomEnumMetadata.Tests.Common/CustomEnumMetadata.Tests.Common.csproj" Id="bb4c8922-1386-483a-b930-28573f3b9c0f" />
   <Project Path="tests/CustomEnumMetadata.Tests/CustomEnumMetadata.Tests.csproj" Id="2448df7e-2599-4523-a1af-fb0c7d30bd8d" />
 </Solution>
