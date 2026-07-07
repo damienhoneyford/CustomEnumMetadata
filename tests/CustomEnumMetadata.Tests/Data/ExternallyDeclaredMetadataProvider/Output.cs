@@ -23,6 +23,7 @@ public static class TestEnumExtensions
             return false;
         }
 
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]
         public string? GetExternalValueOrDefault(string? defaultValue = default) => TryGetExternalValue(enumValue, out var result)
             ? result
             : defaultValue;

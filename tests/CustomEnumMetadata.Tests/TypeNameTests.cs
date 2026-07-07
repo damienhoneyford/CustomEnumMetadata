@@ -291,7 +291,9 @@ public class TypeNameTests : GeneratorTestsBase
     }
 
     [TestMethod]
-    public void GetTypeNameOnly_WithGeneric_ReturnsCorrectValue()
+    [DataRow(true, DisplayName = "Excluding Global Namespace")]
+    [DataRow(false, DisplayName = "Including Global Namespace")]
+    public void GetTypeNameOnly_WithGeneric_ReturnsCorrectValue(bool omitGlobalNamespace)
     {
         var compilation = CreateCompilation();
 
@@ -299,9 +301,12 @@ public class TypeNameTests : GeneratorTestsBase
             .GetTypeByMetadataName("System.Collections.Generic.List`1")!
             .Construct(compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_DateTime));
 
-        var typeName = TypeName.Parse(type, true);
+        var typeName = TypeName.Parse(type, omitGlobalNamespace);
+        var expected = omitGlobalNamespace
+            ? "List<System.DateTime>"
+            : "List<global::System.DateTime>";
 
-        Assert.AreEqual("List<System.DateTime>", typeName.GetTypeNameOnly());
+        Assert.AreEqual(expected, typeName.GetTypeNameOnly());
     }
 
     [TestMethod]
@@ -337,7 +342,7 @@ public class TypeNameTests : GeneratorTestsBase
     [DataRow("N", true, DisplayName = "Namespace Only; Omit Global Namespace")]
     [DataRow("N", false, DisplayName = "Namespace Only")]
     [DataRow("t", false, DisplayName = "Type Name Only")]
-    [DataRow("T", false, DisplayName = "Type Name Only")]
+    [DataRow("T", false, DisplayName = "Type Name Only (with Global Namespace on any Generic Args)")]
     [DataRow("f", true, DisplayName = "Full Type Name (without Global Namespace); Omit Global Namespace")]
     [DataRow("f", false, DisplayName = "Full Type Name (without Global Namespace)")]
     [DataRow("F", true, DisplayName = "Full Type Name; Omit Global Namespace")]
@@ -348,7 +353,7 @@ public class TypeNameTests : GeneratorTestsBase
 
         var type = compilation
             .GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_Collections_Generic_IEnumerable_T)
-            .Construct(compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_String));
+            .Construct(compilation.GetSpecialType(Microsoft.CodeAnalysis.SpecialType.System_DateTime));
 
         var typeName = TypeName.Parse(type, omitGlobalNamespace);
 
@@ -357,10 +362,11 @@ public class TypeNameTests : GeneratorTestsBase
             "n" => "System.Collections.Generic",
             "N" when omitGlobalNamespace => "System.Collections.Generic",
             "N" => "global::System.Collections.Generic",
-            "t" or "T" => "IEnumerable<string>",
-            "f" => "System.Collections.Generic.IEnumerable<string>",
-            "F" when omitGlobalNamespace => "System.Collections.Generic.IEnumerable<string>",
-            "F" => "global::System.Collections.Generic.IEnumerable<string>",
+            "t" => "IEnumerable<System.DateTime>",
+            "T" => "IEnumerable<global::System.DateTime>",
+            "f" => "System.Collections.Generic.IEnumerable<System.DateTime>",
+            "F" when omitGlobalNamespace => "System.Collections.Generic.IEnumerable<System.DateTime>",
+            "F" => "global::System.Collections.Generic.IEnumerable<global::System.DateTime>",
             _ => throw new InvalidOperationException("Unexpected Format")
         };
 

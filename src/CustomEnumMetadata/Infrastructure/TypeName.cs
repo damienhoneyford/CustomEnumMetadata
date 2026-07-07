@@ -174,21 +174,43 @@ internal sealed class TypeName : IFormattable
     /// Gets the name for this <see cref="TypeName"/>, excluding the Namespace but
     /// including any Generic arguments (or parameters) and Array specifiers
     /// </summary>
+    /// <param name="omitGlobalNamespace">
+    /// Specifies whether to exclude the Global Namespace from any Generic
+    /// arguments
+    /// </param>
     /// <returns>
     /// A <see cref="string"/> representation of the <see cref="TypeName"/>, sans
     /// the Namespace
     /// </returns>
-    public string GetTypeNameOnly()
+    public string GetTypeNameOnly(bool omitGlobalNamespace = false)
     {
         if (IsGeneric && OriginalDefinition?.SpecialType == SpecialType.System_Nullable_T && Arity == 1)
-            return $"{GenericArguments[0].GetTypeNameOnly()}?";
+            return $"{GenericArguments[0].GetTypeNameOnly(omitGlobalNamespace)}?";
 
-        if (!HasNamespace)
+        if (!HasNamespace && Arity == 0)
             return GetFullName();
 
         var parts = _nameParts[(_namespaceNameRange.End.GetOffset(_nameParts.Count) + 1)..];
 
-        return string.Concat(parts);
+        if (!omitGlobalNamespace)
+            return string.Concat(parts);
+
+        return string.Concat(GetNamePartsExcludingGlobalNamespace(parts));
+
+        static IEnumerable<string> GetNamePartsExcludingGlobalNamespace(ImmutableArraySegment<TypeNamePart> nameParts)
+        {
+            for (int i = 0; i < nameParts.Count; i++)
+            {
+                ref readonly var part = ref nameParts.ItemRef(i);
+                if (part.IsGlobalNamespace)
+                {
+                    // Skip the following "::" too
+                    i++;
+                }
+                else
+                    yield return part.Name;
+            }
+        }
     }
 
     /// <summary>
@@ -399,7 +421,8 @@ internal sealed class TypeName : IFormattable
         {
             "n" => GetNamespaceName(true),
             "N" => GetNamespaceName(),
-            "t" or "T" => GetTypeNameOnly(),
+            "t" => GetTypeNameOnly(true),
+            "T" => GetTypeNameOnly(),
             "f" => GetFullName(true),
             "F" => GetFullName(),
             _ => throw new FormatException()

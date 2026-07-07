@@ -21,6 +21,7 @@ public static class SimpleEnumToTestDataTypeExtensions
             return false;
         }
 
+        {{GetValueOrDefaultResultNullability}}
         public {{GetValueOrDefaultDataType}} GetValueOrDefault({{GetValueOrDefaultDataType}} defaultValue = default) => TryGetValue(enumValue, out var result)
             ? result
             : defaultValue;

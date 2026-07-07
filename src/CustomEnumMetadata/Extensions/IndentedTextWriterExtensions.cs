@@ -213,9 +213,15 @@ internal static class IndentedTextWriterExtensions
             codeWriter.Write("UL");
         }
 
+        internal void WriteNull() => codeWriter.Write("null");
+
         /// <summary>
         /// Writes the pre-formatted text to the <see cref="IndentedTextWriter"/>
         /// </summary>
+        /// <remarks>
+        /// 🛈 This method ensures that indentation is correct if the <paramref name="preformattedText"/>
+        /// spans multiple lines, but it does <b>not</b> normalize tabs
+        /// </remarks>
         internal void WritePreformatted(string preformattedText)
         {
             var textSpan = preformattedText.AsSpan();
@@ -264,6 +270,10 @@ internal static class IndentedTextWriterExtensions
         /// Writes the pre-formatted text to the <see cref="IndentedTextWriter"/>,
         /// followed by a new line
         /// </summary>
+        /// <remarks>
+        /// 🛈 This method ensures that indentation is correct if the <paramref name="preformattedText"/>
+        /// spans multiple lines, but it does <b>not</b> normalize tabs
+        /// </remarks>
         internal void WritePreformattedLine(string preformattedText)
         {
             codeWriter.WritePreformatted(preformattedText);
@@ -282,7 +292,8 @@ internal static class IndentedTextWriterExtensions
         /// <list type="bullet">
         /// <item><c>n</c> - Namespace Only, excluding the Global namespace</item>
         /// <item><c>N</c> - Namespace Only, including the Global namespace</item>
-        /// <item><c>t/T</c> - Type Name Only, including any Generic arguments/Array specification</item>
+        /// <item><c>t</c> - Type Name Only, including any Generic arguments (excluding Global namespace)/Array specification</item>
+        /// <item><c>T</c> - Type Name Only, including any Generic arguments (including Global namespace)/Array specification</item>
         /// <item><c>f</c> - Fully Qualified, excluding the Global namespace</item>
         /// <item><c>F</c> - Fully Qualified, including the Global namespace</item>
         /// <item><c>m</c> - Minimally Qualified, excluding the Global namespace</item>
@@ -297,14 +308,22 @@ internal static class IndentedTextWriterExtensions
             switch (format)
             {
                 case "n":
-                    codeWriter.Write(typeName.GetNamespaceName(true));
+                    WriteNamespaceParts(true);
                     break;
                 case "N":
-                    codeWriter.Write(typeName.GetNamespaceName());
+                    WriteNamespaceParts(false);
                     break;
                 case "t":
+                    if (s_inScopeNamespaces.TryGetValue(codeWriter, out var inScopeNamespaces))
+                        codeWriter.WriteTypeNameParts(typeName, inScopeNamespaces, NamespaceHandling.None, NamespaceHandling.OmitGlobal);
+                    else
+                        codeWriter.WriteTypeNameParts(typeName, null, NamespaceHandling.None, NamespaceHandling.OmitGlobal);
+                    break;
                 case "T":
-                    codeWriter.WriteTypeNameParts(typeName, null, NamespaceKind.None);
+                    if (s_inScopeNamespaces.TryGetValue(codeWriter, out inScopeNamespaces))
+                        codeWriter.WriteTypeNameParts(typeName, inScopeNamespaces, NamespaceHandling.None);
+                    else
+                        codeWriter.WriteTypeNameParts(typeName, null, NamespaceHandling.None);
                     break;
                 case "f":
                     codeWriter.Write(typeName.GetFullName(true));
@@ -320,6 +339,20 @@ internal static class IndentedTextWriterExtensions
                     break;
                 default:
                     throw new FormatException();
+            }
+
+            void WriteNamespaceParts(bool omitGlobalNamespace)
+            {
+                var (start, count) = typeName
+                    .GetNamespaceNameRange(omitGlobalNamespace)
+                    .GetOffsetAndLength(typeName.GetNamePartCount());
+
+                for (int i = 0; i < count; i++)
+                {
+                    ref readonly var part = ref typeName.GetNamePart(start + i);
+
+                    codeWriter.Write(part.Name);
+                }
             }
         }
 
@@ -346,15 +379,34 @@ internal static class IndentedTextWriterExtensions
                 codeWriter.Write(typeName.ToString());
                 return;
             }
+            var namespaceHandling = omitGlobalNamespace
+                ? NamespaceHandling.OmitGlobal
+                : NamespaceHandling.Default;
 
-            codeWriter.WriteTypeNameParts(typeName, inScopeNamespaces, omitGlobalNamespace ? NamespaceKind.OmitGlobal : NamespaceKind.Default);
+            codeWriter.WriteTypeNameParts(typeName, inScopeNamespaces, namespaceHandling, namespaceHandling);
         }
 
-        private void WriteTypeNameParts(TypeName typeName, HashSet<string>? inScopeNamespaces, NamespaceKind namespaceKind)
+        /// <summary>
+        /// Writes a <paramref name="typeName"/> to the <see cref="IndentedTextWriter"/>, omitting
+        /// parts based on the specified <paramref name="namespaceHandling"/> and whether namespaces
+        /// are in-scope within the <paramref name="inScopeNamespaces"/>
+        /// </summary>
+        /// <param name="typeName">
+        /// Specifies the <see cref="TypeName"/> to write
+        /// </param>
+        /// <param name="inScopeNamespaces">
+        /// Specifies the in-scope namespaces (if any)
+        /// </param>
+        /// <param name="namespaceHandling">
+        /// Specifies how Namespaces should be treated
+        /// </param>
+        private void WriteTypeNameParts(TypeName typeName, HashSet<string>? inScopeNamespaces,
+            NamespaceHandling namespaceHandling,
+            NamespaceHandling embeddedNamespaceHandling = NamespaceHandling.Default)
         {
-            if (namespaceKind != NamespaceKind.None)
+            if (namespaceHandling != NamespaceHandling.None)
             {
-                var nsName = typeName.GetNamespaceName(namespaceKind == NamespaceKind.OmitGlobal);
+                var nsName = typeName.GetNamespaceName(namespaceHandling == NamespaceHandling.OmitGlobal);
 
                 if (nsName is not null && inScopeNamespaces?.Contains(nsName) is false)
                 {
@@ -366,7 +418,7 @@ internal static class IndentedTextWriterExtensions
 
             if (typeName.ContainingType is not null)
             {
-                codeWriter.WriteTypeNameParts(typeName.ContainingType, inScopeNamespaces, NamespaceKind.None);
+                codeWriter.WriteTypeNameParts(typeName.ContainingType, inScopeNamespaces, NamespaceHandling.None);
 
                 typeNameRange = new(typeName.ContainingType.GetTypeNameRange().End.Value, typeNameRange.End);
             }
@@ -383,7 +435,7 @@ internal static class IndentedTextWriterExtensions
                         argIdx = 0;
                         codeWriter.Write(namePart.Name);
                         var genericArgTypeName = typeName.GenericArguments[argIdx];
-                        codeWriter.WriteTypeNameParts(genericArgTypeName, inScopeNamespaces, namespaceKind);
+                        codeWriter.WriteTypeNameParts(genericArgTypeName, inScopeNamespaces, embeddedNamespaceHandling);
                         i += genericArgTypeName.GetNamePartCount();
                         break;
                     case { Kind: SymbolDisplayPartKind.Punctuation, Name: "," } when argIdx >= 0:
@@ -391,7 +443,7 @@ internal static class IndentedTextWriterExtensions
                         codeWriter.Write(namePart.Name);
                         codeWriter.Write(' ');
                         genericArgTypeName = typeName.GenericArguments[argIdx];
-                        codeWriter.WriteTypeNameParts(genericArgTypeName, inScopeNamespaces, namespaceKind);
+                        codeWriter.WriteTypeNameParts(genericArgTypeName, inScopeNamespaces, embeddedNamespaceHandling);
                         i += genericArgTypeName.GetNamePartCount() + 1;
                         break;
                     case { Kind: SymbolDisplayPartKind.Punctuation, Name: ">" } when argIdx >= 0:
@@ -420,15 +472,24 @@ internal static class IndentedTextWriterExtensions
 
         /// <summary>
         /// Writes a <c>using</c> keyword along with the given <paramref name="namespaceName"/>
-        /// and adss it to the internal list of in-scope namespaces
+        /// and adds it to the internal list of in-scope namespaces
         /// </summary>
         /// <param name="namespaceName">
         /// Specifies the namespace to import
         /// </param>
-        internal void ImportNamespace(string namespaceName)
+        /// <param name="alias">
+        /// Specifies the optional alias for the namespace
+        /// </param>
+        internal void ImportNamespace(string namespaceName, string? alias = null)
         {
             var inScopeNamespaces = s_inScopeNamespaces.GetOrCreateValue(codeWriter);
-            if (inScopeNamespaces.Add(namespaceName))
+
+            if (alias is not null)
+            {
+                if (inScopeNamespaces.Add(alias))
+                    codeWriter.WritePreformattedLine($"using {alias} = {namespaceName};");
+            }
+            else if (inScopeNamespaces.Add(namespaceName))
                 codeWriter.WritePreformattedLine($"using {namespaceName};");
         }
 
@@ -446,6 +507,8 @@ internal static class IndentedTextWriterExtensions
             var inScopeNamespaces = s_inScopeNamespaces.GetOrCreateValue(codeWriter);
             inScopeNamespaces.Add(namespaceName);
 
+            // Add any parent namespace(s) to the list of in-scope namespaces
+            // to allow any types in them to be minimally qualified
             int nsDelimiter = namespaceName.LastIndexOf('.');
             while (nsDelimiter >= 0)
             {
@@ -457,7 +520,7 @@ internal static class IndentedTextWriterExtensions
         }
     }
 
-    private enum NamespaceKind { Default, OmitGlobal, None };
+    private enum NamespaceHandling { Default, OmitGlobal, None };
 
     /// <summary>
     /// Provides an Interpolated String Handler that writes directly to a <see cref="IndentedTextWriter"/>,
@@ -519,6 +582,10 @@ internal static class IndentedTextWriterExtensions
     /// <param name="preformattedCode">
     /// Specifies the pre-formatted text to write
     /// </param>
+    /// <remarks>
+    /// 🛈 This method ensures that indentation is correct if the <paramref name="preformattedText"/>
+    /// spans multiple lines, but it does <b>not</b> normalize tabs
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "Won't work otherwise")]
     internal static void WritePreformatted(this IndentedTextWriter codeWriter, [InterpolatedStringHandlerArgument(nameof(codeWriter))] LiteralCodeInterpolatedStringHandler preformattedCode)
     {
@@ -537,13 +604,19 @@ internal static class IndentedTextWriterExtensions
     /// <param name="preformattedCode">
     /// Specifies the pre-formatted text to write
     /// </param>
+    /// <remarks>
+    /// 🛈 This method ensures that indentation is correct if the <paramref name="preformattedText"/>
+    /// spans multiple lines, but it does <b>not</b> normalize tabs
+    /// </remarks>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "Won't work otherwise")]
     internal static void WritePreformattedLine(this IndentedTextWriter codeWriter, [InterpolatedStringHandlerArgument(nameof(codeWriter))] LiteralCodeInterpolatedStringHandler preformattedCode)
     {
         // This has to be done as an old-school Extension Method, otherwise we can't
         // pass the receiver (IndentedTextWriter) to the handler...
 
-        // All the work is actually done by the handler though, so this method is a no-op
+        // All the work is actually done by the handler though, so this method is a
+        // no-op, other than...
+
         codeWriter.WriteLine();
     }
 }

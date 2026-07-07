@@ -51,8 +51,8 @@ public partial class CustomEnumMetadataGenerator
         {
             /// <summary>
             /// Specifies whether standard <see cref="System.Enum" /> methods such as
-            /// <see cref="System.Enum.Parse" />, <see cref="System.Enum.TryParse" />,
-            /// <see cref="System.Enum.IsDefined" /> should be included in the generated
+            /// <see cref="Enum.Parse{TEnum}(string)" />, <see cref="System.Enum.TryParse{TEnum}(string, out TEnum),
+            /// <see cref="Enum.IsDefined{TEnum}(TEnum)"/> should be included in the generated
             /// extension class
             /// </summary>
             /// <remarks>The default value is <see langword="true" /></remarks>

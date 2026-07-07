@@ -11,6 +11,7 @@ public partial class CustomEnumMetadataGenerator
     private class Emitter : IDisposable
     {
         private const string NotNullWhenTrueParamModifier = "[System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out";
+        private const string NotNullIfNotNullForDefaultValue = "[return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]";
 
         private readonly EnumSpec _enumModel;
         private readonly KnownTypes _knownTypes;
@@ -202,6 +203,13 @@ public partial class CustomEnumMetadataGenerator
                         /// <returns>
                         /// The requested metadata value if available or the <paramref name="defaultValue" /> otherwise
                         /// </returns>
+                        """);
+
+                    if (typeName.IsReferenceType)
+                    {
+                        _codeWriter.WriteLine(NotNullIfNotNullForDefaultValue);
+                    }
+                    _codeWriter.WritePreformattedLine($$"""
                         {{_enumModel.Accessibility}} {{typeName}} Get{{metadataName}}OrDefault({{typeName}} defaultValue = default) => {{tryGetMetadataValue}}
                             ? result
                             : defaultValue;
@@ -418,6 +426,7 @@ public partial class CustomEnumMetadataGenerator
                 /// <returns>
                 /// The requested Alternative Identifier if available or the <paramref name="defaultValue" /> otherwise
                 /// </returns>
+                {{NotNullIfNotNullForDefaultValue}}
                 {{_enumModel.Accessibility}} string? Get{{altIdName}}OrDefault(string? defaultValue) => enumValue.TryGet{{altIdName}}(out var result)
                     ? result
                     : defaultValue;
@@ -442,7 +451,7 @@ public partial class CustomEnumMetadataGenerator
             var parseMethodName = $"Parse{altIdName}";
             var tryParseMethodName = $"Try{parseMethodName}";
 
-            // {enumType} Parse{altIdName}(string)
+            // {enumType} Parse{altIdName}(string?)
             _codeWriter.WritePreformattedLine($$"""
                 /// <summary>
                 /// Looks up an enumeration value using an '{{altIdName}}'
@@ -451,11 +460,11 @@ public partial class CustomEnumMetadataGenerator
                 /// <remarks>🛈 A case-sensitive lookup is used to find the enumeration value</remarks>
                 /// <returns>The <see cref="{{_enumModel.TypeName}}" /> value identified by <paramref name="value" /></returns>
                 /// <exception cref="ArgumentException">If no enumeration value matched the given <paramref name="value" /></exception>
-                {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}(string value) => {{parseMethodName}}(value, false);
+                {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}(string? value) => {{parseMethodName}}(value, false);
                 """);
             _codeWriter.WriteEmptyLine();
 
-            // {enumType} Parse{altIdName}(string, bool)
+            // {enumType} Parse{altIdName}(string?, bool)
             _codeWriter.WritePreformattedLine($$"""
                 /// <summary>
                 /// Looks up an enumeration value using an '{{altIdName}}'
@@ -468,7 +477,7 @@ public partial class CustomEnumMetadataGenerator
                 /// <exception cref="ArgumentException">
                 /// If no enumeration value matched the given <paramref name="value" />
                 /// </exception>
-                {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}(string value, bool ignoreCase)
+                {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}(string? value, bool ignoreCase)
                 {
                     if ({{tryParseMethodName}}(value, ignoreCase, out var result))
                         return result;
@@ -478,22 +487,86 @@ public partial class CustomEnumMetadataGenerator
                 """);
             _codeWriter.WriteEmptyLine();
 
+            // {enumType} Parse{altIdName}OrDefault(string?, {enumType})
+            _codeWriter.WritePreformattedLine($$"""
+                /// <summary>
+                /// Looks up an enumeration value using an '{{altIdName}}', returning
+                /// <paramref name="defaultValue"/> if not found
+                /// </summary>
+                /// <param name="value">Specifies the '{{altIdName}}' value to parse</param>
+                /// <param name="defaultValue">
+                /// Specifies the value to return when a matching enumerated value could not be found
+                /// </param>
+                /// <remarks>🛈 A case-sensitive lookup is used to find the enumeration value</remarks>
+                /// <returns>
+                /// The <see cref="{{_enumModel.TypeName}}" /> value identified by <paramref name="value" />
+                /// or <paramref name="defaultValue"/> if it was not found
+                /// </returns>
+                {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}OrDefault(string? value, {{_enumModel.TypeName}} defaultValue) => {{parseMethodName}}OrDefault(value, false, defaultValue);
+                """);
+            _codeWriter.WriteEmptyLine();
+
+            // {enumType} Parse{altIdName}OrDefault(string?, bool, {enumType})
+            _codeWriter.WritePreformattedLine($$"""
+                /// <summary>
+                /// Looks up an enumeration value using an '{{altIdName}}', returning
+                /// <paramref name="defaultValue"/> if not found
+                /// </summary>
+                /// <param name="value">Specifies the '{{altIdName}}' value to parse</param>
+                /// <param name="ignoreCase">Specifies whether to use a case-insensitive lookup</param>
+                /// <param name="defaultValue">
+                /// Specifies the value to return when a matching enumerated value could not be found
+                /// </param>
+                /// <returns>
+                /// The <see cref="{{_enumModel.TypeName}}" /> value identified by <paramref name="value" />
+                /// or <paramref name="defaultValue"/> if it was not found
+                /// </returns>
+                {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}OrDefault(string? value, bool ignoreCase, {{_enumModel.TypeName}} defaultValue)
+                {
+                    if ({{tryParseMethodName}}(value, ignoreCase, out var result))
+                        return result;
+
+                    return defaultValue;
+                }
+                """);
+            _codeWriter.WriteEmptyLine();
+
             // {enumType} Parse{altIdName}(ReadOnlySpan<char>)
             _codeWriter.WritePreformattedLine($$"""
-                /// <inheritdoc cref="{{parseMethodName}}(string)" />
+                /// <inheritdoc cref="{{parseMethodName}}(string?)" />
                 {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}(ReadOnlySpan<char> value) => {{parseMethodName}}(value, false);
                 """);
             _codeWriter.WriteEmptyLine();
 
             // {enumType} Parse{altIdName}(ReadOnlySpan<char>, bool)
             _codeWriter.WritePreformattedLine($$"""
-                /// <inheritdoc cref="{{parseMethodName}}(string, bool)" />
+                /// <inheritdoc cref="{{parseMethodName}}(string?, bool)" />
                 {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}(ReadOnlySpan<char> value, bool ignoreCase)
                 {
                     if ({{tryParseMethodName}}(value, ignoreCase, out var result))
                         return result;
 
                     throw new ArgumentException($"The value '{value}' is not valid for this enumeration", nameof(value));
+                }
+                """);
+            _codeWriter.WriteEmptyLine();
+
+            // {enumType} Parse{altIdName}OrDefault(ReadOnlySpan<char>, {enumType})
+            _codeWriter.WritePreformattedLine($$"""
+                /// <inheritdoc cref="{{parseMethodName}}(string?, {{_enumModel.TypeName}})" />
+                {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}OrDefault(ReadOnlySpan<char> value, {{_enumModel.TypeName}} defaultValue) => {{parseMethodName}}OrDefault(value, false, defaultValue);
+                """);
+            _codeWriter.WriteEmptyLine();
+
+            // {enumType} Parse{altIdName}OrDefault(ReadOnlySpan<char>, bool, {enumType})
+            _codeWriter.WritePreformattedLine($$"""
+                /// <inheritdoc cref="{{parseMethodName}}(ReadOnlySpan<char>, bool, {{_enumModel.TypeName}})" />
+                {{_enumModel.Accessibility}} static {{_enumModel.TypeName}} {{parseMethodName}}OrDefault(ReadOnlySpan<char> value, bool ignoreCase, {{_enumModel.TypeName}} defaultValue)
+                {
+                    if ({{tryParseMethodName}}(value, ignoreCase, out var result))
+                        return result;
+
+                    return defaultValue;
                 }
                 """);
             _codeWriter.WriteEmptyLine();
@@ -511,7 +584,7 @@ public partial class CustomEnumMetadataGenerator
                 /// <returns>
                 /// <see langword="true" /> if the enumeration value was found, <see langword="false" /> otherwise
                 /// </returns>
-                {{_enumModel.Accessibility}} static bool {{tryParseMethodName}}(string value, out {{_enumModel.TypeName}} result) => {{tryParseMethodName}}(value, false, out result);
+                {{_enumModel.Accessibility}} static bool {{tryParseMethodName}}(string? value, out {{_enumModel.TypeName}} result) => {{tryParseMethodName}}(value, false, out result);
                 """);
             _codeWriter.WriteEmptyLine();
 
@@ -528,10 +601,11 @@ public partial class CustomEnumMetadataGenerator
                 /// <returns>
                 /// <see langword="true" /> if the enumeration value was found, <see langword="false" /> otherwise
                 /// </returns>
-                {{_enumModel.Accessibility}} static bool {{tryParseMethodName}}(string value, bool ignoreCase, out {{_enumModel.TypeName}} result)
+                {{_enumModel.Accessibility}} static bool {{tryParseMethodName}}(string? value, bool ignoreCase, out {{_enumModel.TypeName}} result)
                 {
+                    result = default;
                     if (value is null)
-                        throw new ArgumentNullException(nameof(value));
+                        return false;
 
                     return {{tryParseMethodName}}(value.AsSpan(), ignoreCase, out result);
                 }
@@ -678,7 +752,7 @@ public partial class CustomEnumMetadataGenerator
         {
             if (values is null)
             {
-                _codeWriter.Write("null");
+                _codeWriter.WriteNull();
                 return;
             }
 
@@ -769,7 +843,7 @@ public partial class CustomEnumMetadataGenerator
             if (value is not null)
                 return false;
 
-            codeWriter.Write("null");
+            codeWriter.WriteNull();
             return true;
         }
 

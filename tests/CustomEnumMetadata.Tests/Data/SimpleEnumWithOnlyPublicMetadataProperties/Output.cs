@@ -21,6 +21,7 @@ public static class SimpleEnumWithOnlyPublicMetadataPropertiesExtensions
             return false;
         }
 
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]
         public string? GetDescriptionOrDefault(string? defaultValue = default) => TryGetDescription(enumValue, out var result)
             ? result
             : defaultValue;
