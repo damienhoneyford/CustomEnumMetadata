@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumWithBigIntegerConversionAndSpecificCultureExtensions
+public static partial class SimpleEnumWithBigIntegerConversionAndSpecificCultureExtensions
 {
     private static readonly System.Globalization.CultureInfo _conversionCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
 

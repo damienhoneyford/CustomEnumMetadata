@@ -151,7 +151,7 @@ internal readonly struct ImmutableArraySegment<T> : IReadOnlyList<T>
     /// <returns>
     /// The read-only span representation of this <see cref="ImmutableArraySegment{T}"/>.
     /// </returns>
-    public ReadOnlySpan<T> AsSpan() => AsSpan(0, _count);
+    public ReadOnlySpan<T> AsSpan() => _array.AsSpan(_offset, _count);
 
     /// <summary>
     /// Creates a <see cref="ReadOnlySpan{T}"/> over the portion of the current
@@ -181,7 +181,7 @@ internal readonly struct ImmutableArraySegment<T> : IReadOnlyList<T>
         _array.CopyTo(_offset, destination.Array, destination.Offset, _count);
     }
 
-    public void CopyTo(Span<T> destination) => _array.CopyTo(destination);
+    public void CopyTo(Span<T> destination) => AsSpan().CopyTo(destination);
 
     public IEnumerator<T> GetEnumerator() => new Enumerator(_array, _offset, _count);
 
@@ -211,13 +211,13 @@ internal readonly struct ImmutableArraySegment<T> : IReadOnlyList<T>
 
     public bool SequenceEqual([NotNullWhen(true)] ImmutableArraySegment<T>? other, IEqualityComparer<T> comparer)
     {
-        if (_offset != other?._offset || _count != other?._count)
+        if (_count != other?._count)
             return false;
 
         for (int i = 0; i < _count; i++)
         {
-            ref readonly var item = ref _array.ItemRef(i);
-            ref readonly var otherItem = ref other.Value._array.ItemRef(i);
+            ref readonly var item = ref _array.ItemRef(_offset + i);
+            ref readonly var otherItem = ref other.Value._array.ItemRef(other.Value._offset + i);
 
             if (!comparer.Equals(item, otherItem))
                 return false;

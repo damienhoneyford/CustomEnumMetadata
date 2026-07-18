@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumWithMultipleAltIdsExtensions
+public static partial class SimpleEnumWithMultipleAltIdsExtensions
 {
     extension(SimpleEnumWithMultipleAltIds enumValue)
     {
@@ -51,6 +51,7 @@ public static class SimpleEnumWithMultipleAltIdsExtensions
             return false;
         }
 
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]
         public string? GetNameOrDefault(string? defaultValue) => enumValue.TryGetName(out var result)
             ? result
             : defaultValue;
@@ -59,14 +60,24 @@ public static class SimpleEnumWithMultipleAltIdsExtensions
             ? result
             : throw new InvalidOperationException($"There is no Name for the value '{enumValue}'");
 
-        public static SimpleEnumWithMultipleAltIds ParseName(string value) => ParseName(value, false);
+        public static SimpleEnumWithMultipleAltIds ParseName(string? value) => ParseName(value, false);
 
-        public static SimpleEnumWithMultipleAltIds ParseName(string value, bool ignoreCase)
+        public static SimpleEnumWithMultipleAltIds ParseName(string? value, bool ignoreCase)
         {
             if (TryParseName(value, ignoreCase, out var result))
                 return result;
 
             throw new ArgumentException($"The Name '{value}' is not valid for this enumeration", nameof(value));
+        }
+
+        public static SimpleEnumWithMultipleAltIds ParseNameOrDefault(string? value, SimpleEnumWithMultipleAltIds defaultValue) => ParseNameOrDefault(value, false, defaultValue);
+
+        public static SimpleEnumWithMultipleAltIds ParseNameOrDefault(string? value, bool ignoreCase, SimpleEnumWithMultipleAltIds defaultValue)
+        {
+            if (TryParseName(value, ignoreCase, out var result))
+                return result;
+
+            return defaultValue;
         }
 
         public static SimpleEnumWithMultipleAltIds ParseName(ReadOnlySpan<char> value) => ParseName(value, false);
@@ -79,12 +90,23 @@ public static class SimpleEnumWithMultipleAltIdsExtensions
             throw new ArgumentException($"The value '{value}' is not valid for this enumeration", nameof(value));
         }
 
-        public static bool TryParseName(string value, out SimpleEnumWithMultipleAltIds result) => TryParseName(value, false, out result);
+        public static SimpleEnumWithMultipleAltIds ParseNameOrDefault(ReadOnlySpan<char> value, SimpleEnumWithMultipleAltIds defaultValue) => ParseNameOrDefault(value, false, defaultValue);
 
-        public static bool TryParseName(string value, bool ignoreCase, out SimpleEnumWithMultipleAltIds result)
+        public static SimpleEnumWithMultipleAltIds ParseNameOrDefault(ReadOnlySpan<char> value, bool ignoreCase, SimpleEnumWithMultipleAltIds defaultValue)
         {
+            if (TryParseName(value, ignoreCase, out var result))
+                return result;
+
+            return defaultValue;
+        }
+
+        public static bool TryParseName(string? value, out SimpleEnumWithMultipleAltIds result) => TryParseName(value, false, out result);
+
+        public static bool TryParseName(string? value, bool ignoreCase, out SimpleEnumWithMultipleAltIds result)
+        {
+            result = default;
             if (value is null)
-                throw new ArgumentNullException(nameof(value));
+                return false;
 
             return TryParseName(value.AsSpan(), ignoreCase, out result);
         }
@@ -136,6 +158,7 @@ public static class SimpleEnumWithMultipleAltIdsExtensions
             return false;
         }
 
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]
         public string? GetDescriptionOrDefault(string? defaultValue = default) => TryGetDescription(enumValue, out var result)
             ? result
             : defaultValue;

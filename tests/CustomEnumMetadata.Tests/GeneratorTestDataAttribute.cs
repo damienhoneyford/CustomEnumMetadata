@@ -19,16 +19,20 @@ public class GeneratorTestDataAttribute(string dataId) : Attribute, ITestDataSou
         return $"Emits Correct Code for Scenario '{DataId}'";
     }
 
-    public static (string Input, string Output) GetData(string dataId)
+    public static (string Input, string? Output) GetData(string dataId)
     {
         var basePath = Path.Combine(".", "Data", dataId);
 
         var input = File.ReadAllText(Path.Combine(basePath, "Input.cs"));
-        var output = File
-            .ReadAllText(Path.Combine(basePath, "Output.cs"))
-            .Replace("{{GeneratorName}}", CustomEnumMetadataGenerator.GeneratorName)
-            .Replace("{{GeneratorVersion}}", CustomEnumMetadataGenerator.GeneratorVersion);
-
+        var outputFilename = Path.Combine(basePath, "Output.cs");
+        string? output = null;
+        if (File.Exists(outputFilename))
+        {
+            output = File
+                .ReadAllText(Path.Combine(basePath, "Output.cs"))
+                .Replace("{{GeneratorName}}", CustomEnumMetadataGenerator.GeneratorName)
+                .Replace("{{GeneratorVersion}}", CustomEnumMetadataGenerator.GeneratorVersion);
+        }
         return (input, output);
     }
 }

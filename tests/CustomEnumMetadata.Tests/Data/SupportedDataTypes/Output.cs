@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumToTestDataTypeExtensions
+public static partial class SimpleEnumToTestDataTypeExtensions
 {
     extension(SimpleEnumToTestDataType enumValue)
     {
@@ -21,6 +21,7 @@ public static class SimpleEnumToTestDataTypeExtensions
             return false;
         }
 
+        {{GetValueOrDefaultResultNullability}}
         public {{GetValueOrDefaultDataType}} GetValueOrDefault({{GetValueOrDefaultDataType}} defaultValue = default) => TryGetValue(enumValue, out var result)
             ? result
             : defaultValue;

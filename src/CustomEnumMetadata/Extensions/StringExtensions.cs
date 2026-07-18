@@ -1,6 +1,4 @@
-﻿using System.Buffers;
-
-namespace Dahonoss.CustomEnumMetadata.Extensions;
+﻿namespace Dahonoss.CustomEnumMetadata.Extensions;
 
 internal static class StringExtensions
 {
@@ -20,5 +18,3 @@ internal static class StringExtensions
         }
     }
 }
-
-delegate void SpanOfCharAction<in TState>(Span<char> span, TState state);

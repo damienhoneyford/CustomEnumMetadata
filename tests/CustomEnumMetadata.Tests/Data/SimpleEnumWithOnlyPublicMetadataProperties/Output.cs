@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumWithOnlyPublicMetadataPropertiesExtensions
+public static partial class SimpleEnumWithOnlyPublicMetadataPropertiesExtensions
 {
     extension(SimpleEnumWithOnlyPublicMetadataProperties enumValue)
     {
@@ -21,6 +21,7 @@ public static class SimpleEnumWithOnlyPublicMetadataPropertiesExtensions
             return false;
         }
 
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]
         public string? GetDescriptionOrDefault(string? defaultValue = default) => TryGetDescription(enumValue, out var result)
             ? result
             : defaultValue;

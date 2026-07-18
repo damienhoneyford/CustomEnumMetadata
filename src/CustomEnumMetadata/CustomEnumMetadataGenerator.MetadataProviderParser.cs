@@ -9,7 +9,7 @@ namespace Dahonoss.CustomEnumMetadata;
 
 public partial class CustomEnumMetadataGenerator
 {
-    private static class MetadataProviderParser
+    internal static class MetadataProviderParser
     {
         public static bool TryParse(INamedTypeSymbol typeSymbol, SyntaxNode? typeSyntax, KnownTypes knownTypes, [NotNullWhen(true)] out MetadataProvider? provider)
         {
@@ -45,6 +45,7 @@ public partial class CustomEnumMetadataGenerator
                 properties.Select(p =>
                 {
                     MetadataDataType inputDataType = GetInputDataType(p.Type, knownTypes, out TypeName inputTypeName);
+                    string? altIdAlternateName = null;
                     string? cultureName = null;
                     bool runtimeOnlyConversion = false;
                     INamedTypeSymbol? convertToType = null;
@@ -58,11 +59,31 @@ public partial class CustomEnumMetadataGenerator
                             if (knownTypes.AlternateIdAttribute.Equals(a.AttributeClass))
                             {
                                 flags |= EnumMemberMetadataFlags.IsAlternateId;
+
+                                if (a.TryGetNamedArgument(AlternateIdOppositeGrammaticalNumberName, out var altIdAlternateNameValue) && !altIdAlternateNameValue.IsNull)
+                                {
+                                    altIdAlternateName = (string)altIdAlternateNameValue.Value!;
+                                }
+                                else
+                                {
+                                    if (inputTypeName.IsArray)
+                                    {
+                                        // Try to create a singular from the plural name using common (English) traits
+                                        // Note: this is purposefully not exhaustive or using a library to handle it
+                                        //       to keep this Source Generator small, light and fast
+                                        if (!Pluralizer.TrySingularizePascalCaseIdentifier(p.Name, out altIdAlternateName))
+                                            altIdAlternateName = null;
+                                    }
+                                    else
+                                    {
+                                        // Create the plural name
+                                        altIdAlternateName = Pluralizer.PluralizePascalCaseIdentifier(p.Name);
+                                    }
+                                }
                             }
                             else if (knownTypes.MetadataValueAttribute.Equals(a.AttributeClass))
                             {
-                                var argLookup = a.NamedArguments
-                                    .ToDictionary(static kvp => kvp.Key, static kvp => kvp.Value);
+                                var argLookup = a.GetKeyedNamedArguments();
 
                                 // We can ignore any requests for conversion to the same type
                                 if (argLookup.TryGetValue(MetadataValueAttributeTypeOptionName, out var typedConstant) && typedConstant.Value is INamedTypeSymbol nts && !SymbolEqualityComparer.Default.Equals(p.Type, nts))
@@ -85,8 +106,7 @@ public partial class CustomEnumMetadataGenerator
                                 convertToType = nts;
                                 flags |= EnumMemberMetadataFlags.HasConversion;
 
-                                var argLookup = a.NamedArguments
-                                    .ToDictionary(static kvp => kvp.Key, static kvp => kvp.Value);
+                                var argLookup = a.GetKeyedNamedArguments();
 
                                 if (argLookup.TryGetValue(MetadataValueAttributeCultureNameOptionName, out var typedConstant) && !typedConstant.IsNull && typedConstant.Value is string requestedCultureName)
                                 {
@@ -117,7 +137,10 @@ public partial class CustomEnumMetadataGenerator
                         cultureName = System.Globalization.CultureInfo.CurrentCulture.Name;
 #pragma warning restore RS1035 // Do not use APIs banned for analyzers
                     }
-                    return new MetadataProviderValue(p.Name, inputTypeName, inputDataType, outputDataType == inputDataType ? null : outputTypeName, outputDataType, cultureName, location, flags);
+                    return new MetadataProviderValue(p.Name, inputTypeName, inputDataType, outputDataType == inputDataType ? null : outputTypeName, outputDataType, cultureName, location, flags)
+                    {
+                        AlternateName = altIdAlternateName
+                    };
                 }).ToImmutableArray().AsEquatableArray());
         }
 

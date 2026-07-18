@@ -11,8 +11,11 @@ public partial class CustomEnumMetadataGenerator
     private const string MetadataValueAttributeTypeOptionName = "Type";
     private const string MetadataValueAttributeCultureNameOptionName = "CultureName";
     private const string MetadataValueAttributeRuntimeOnlyConversionOptionName = "RuntimeOnlyConversion";
+    private const string AlternateIdOppositeGrammaticalNumberName = "ExplicitSingularOrPluralName";
 
     private static string AlternativeIdAttributeClass() => $$"""
+        #nullable enable
+
         namespace {{AttributeNamespace}};
 
         /// <summary>
@@ -21,7 +24,21 @@ public partial class CustomEnumMetadataGenerator
         [Microsoft.CodeAnalysis.Embedded]
         [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
         [System.AttributeUsage(System.AttributeTargets.Property | System.AttributeTargets.Parameter, AllowMultiple = false, Inherited = true)]
-        internal sealed class {{AlternativeIdAttributeName}} : System.Attribute {}
+        internal sealed class {{AlternativeIdAttributeName}} : System.Attribute
+        {
+            /// <summary>
+            /// Optionally specifies a value used to form method names with the opposite
+            /// grammatical number to the name of the Property this Attribute is applied to,
+            /// i.e. the plural or singular version depending on whether the Property is
+            /// an Array or a single value
+            /// </summary>
+            /// <remarks>
+            /// If this value is <see langword="null"/> (the default) then the name of
+            /// the Property this attribute is applied to is used with some simple English
+            /// language rules applied
+            /// </remarks>
+            public string? {{AlternateIdOppositeGrammaticalNumberName}} { get; set; }
+        }
         """;
 
     private static string CustomMetadataProviderAttributeClass() => $$"""
@@ -51,8 +68,8 @@ public partial class CustomEnumMetadataGenerator
         {
             /// <summary>
             /// Specifies whether standard <see cref="System.Enum" /> methods such as
-            /// <see cref="System.Enum.Parse" />, <see cref="System.Enum.TryParse" />,
-            /// <see cref="System.Enum.IsDefined" /> should be included in the generated
+            /// <see cref="Enum.Parse{TEnum}(string)" />, <see cref="System.Enum.TryParse{TEnum}(string, out TEnum),
+            /// <see cref="Enum.IsDefined{TEnum}(TEnum)"/> should be included in the generated
             /// extension class
             /// </summary>
             /// <remarks>The default value is <see langword="true" /></remarks>

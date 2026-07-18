@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumWithDateTimeConversionExtensions
+public static partial class SimpleEnumWithDateTimeConversionExtensions
 {
     extension(SimpleEnumWithDateTimeConversion enumValue)
     {

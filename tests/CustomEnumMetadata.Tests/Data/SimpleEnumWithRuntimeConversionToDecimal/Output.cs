@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumWithRuntimeConversionToDecimalExtensions
+public static partial class SimpleEnumWithRuntimeConversionToDecimalExtensions
 {
     extension(SimpleEnumWithRuntimeConversionToDecimal enumValue)
     {

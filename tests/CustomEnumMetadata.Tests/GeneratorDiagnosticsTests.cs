@@ -9,7 +9,7 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
     private const string SimpleEnumWithNoCustomMetadata = """
         using Dahonoss.CustomEnumMetadata.Attributes;
 
-        [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+        [HasCustomMetadata(IncludeStandardEnumMethods = true)]
         public enum TestEnum { AValue };
         """;
 
@@ -116,7 +116,7 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
         var result = ExecuteGenerator(Code);
 
         Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Warning && d.Id == "CEM002"));
-        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
     }
 
     [TestMethod]
@@ -195,7 +195,7 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
         var result = ExecuteGenerator(Code);
 
         Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM003"));
-        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
     }
 
     [TestMethod]
@@ -299,7 +299,7 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
         var result = ExecuteGenerator(Code);
 
         Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM006"));
-        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
     }
 
     [TestMethod]
@@ -307,10 +307,12 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
     {
         const string Code = """
             using Dahonoss.CustomEnumMetadata.Attributes;
+            using System.ComponentModel;
 
-            [HasCustomMetadata(ExplicitMetadataProviders = [typeof(System.ComponentModel.DescriptionAttribute)], IncludeStandardEnumMethods = false)]
+            [HasCustomMetadata(ExplicitMetadataProviders = [typeof(DescriptionAttribute)], IncludeStandardEnumMethods = false)]
             public enum MyEnum
             {
+                [Description("1st")]
                 First
             }
             """;
@@ -345,7 +347,7 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
         var result = ExecuteGenerator(Code);
 
         Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM007"));
-        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\BigEvents.g.cs"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\BigEvents.g.cs"));
     }
 
     [TestMethod]
@@ -372,7 +374,7 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
         var result = ExecuteGenerator(Code);
 
         Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM008"));
-        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\GoodPlaces.g.cs"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\GoodPlaces.g.cs"));
     }
 
     [TestMethod]
@@ -412,11 +414,46 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
         var result = ExecuteGenerator(Code);
 
         Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM009"));
-        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
     }
 
     [TestMethod]
-    public void CustomMetadataProviderMarkedAsExplicitMetadataProvider_RaisesError_CEM010()
+    [DataRow("bool", "Bool", "true")]
+    [DataRow("byte", "Byte", "35")]
+    [DataRow("char", "Char", "A")]
+    [DataRow("double", "Number", "999,999.999")]
+    [DataRow("short", "Number", "31329")]
+    [DataRow("float", "Number", "99,999.99")]
+    [DataRow("int", "Number", "999999999")]
+    [DataRow("long", "Number", "9999999999999")]
+    public void MetadataConversionWhenValueIsNativeAttributeType_RaisesError_CEM016(string dataType, string metadataName, string metadataValue)
+    {
+        string Code = $$"""
+            using Dahonoss.CustomEnumMetadata.Attributes;
+
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : System.Attribute
+            {
+                [MetadataValue(Type = typeof({{dataType}}))]
+                public string {{metadataName}} { get; set; }
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata({{metadataName}} = "{{metadataValue}}")]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM016"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    public void CustomMetadataProviderMarkedAsExplicitMetadataProvider_RaisesWarning_CEM010()
     {
         const string Code = """
             using Dahonoss.CustomEnumMetadata.Attributes;
@@ -530,5 +567,277 @@ public sealed class GeneratorDiagnosticsTests : GeneratorTestsBase
 
         Assert.IsFalse(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM011"));
         Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    public void AlternateIdName_WhenCannotBeSingularized_RaisesError_CEM012()
+    {
+        const string Code = """
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                [AlternativeIdentifier]
+                public string[] AltId { get; set; }
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata(AltId = ["1st", "One"])]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM012"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    public void AlternateIdName_WhenCanBeSingularized_DoesNotRaise_CEM012()
+    {
+        const string Code = """
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                [AlternativeIdentifier]
+                public string[] AltIds { get; set; }
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata(AltIds = ["1st", "One"])]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsFalse(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM012"));
+        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    public void AlternateId_WhenSingularOrPluralNameClashWithOtherMetadata_RaisesError_CEM013()
+    {
+        const string Code = """
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                [AlternativeIdentifier(ExplicitSingularOrPluralName = "Id")]
+                public string[] AltIds { get; set; }
+
+                public string? Id { get; set;}
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata(AltIds = ["1st", "One"], Id = "No1")]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM013"));
+        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    public void AlternateId_WhenSingularOrPluralNameNotUnique_RaisesError_CEM013()
+    {
+        const string Code = """
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                [AlternativeIdentifier(ExplicitSingularOrPluralName = "Id")]
+                public string[] AltIds { get; set; }
+
+                [AlternativeIdentifier(ExplicitSingularOrPluralName = "Id")]
+                public string[] Ids { get; set;}
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata(AltIds = ["1st", "One"], Ids = ["No1", "NumeroUno"])]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM013"));
+        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    public void AlternateId_WhenSingularOrPluralNameIsUnique_DoesNotRaise_CEM013()
+    {
+        const string Code = """
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                [AlternativeIdentifier(ExplicitSingularOrPluralName = "Id")]
+                public string[] AltIds { get; set; }
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata(AltIds = ["1st", "One"])]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsFalse(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM013"));
+        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    [DataRow("1234", "Values")]
+    [DataRow("+Test", "Tests")]
+    public void AlternateIdSingularOrPluralName_WhenNotValidCSharpIdentifier_RaisesError_CEM014(string singularName, string pluralName)
+    {
+        string Code = $$"""
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                [AlternativeIdentifier(ExplicitSingularOrPluralName = "{{singularName}}")]
+                public string[] {{pluralName}} { get; set; }
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata({{pluralName}} = "The First One")]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM014"));
+        Assert.IsFalse(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    [DataRow("Name", "Names")]
+    [DataRow("Value", "Values")]
+    public void AlternateIdSingularOrPluralName_WhenValidCSharpIdentifier_DoesNotRaise_CEM014(string singularName, string pluralName)
+    {
+        string Code = $$"""
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                [AlternativeIdentifier(ExplicitSingularOrPluralName = "{{pluralName}}")]
+                public string? {{singularName}} { get; set; }
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata({{singularName}} = "The First One")]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsFalse(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM014"));
+        Assert.IsTrue(result.GeneratedTrees.Any(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\MyEnum.g.cs"));
+    }
+
+    [TestMethod]
+    [DataRow("Name")]
+    [DataRow("Names")]
+    [DataRow("Values")]
+    public void MetadataPropertyName_WhenClashesWithStandardEnumMethodAndIncludeStandardEnumMethodsIsTrue_RaisesError_CEM015(string name)
+    {
+        string Code = $$"""
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                public string? {{name}} { get; set; }
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = true)]
+            public enum MyEnum
+            {
+                [MyMetadata({{name}} = "The First One")]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsTrue(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM015"));
+    }
+
+    [TestMethod]
+    [DataRow("Name")]
+    [DataRow("Names")]
+    [DataRow("Values")]
+    public void MetadataPropertyName_WhenClashesWithStandardEnumMethodAndIncludeStandardEnumMethodsIsFalse_DoesNotRaiseError_CEM015(string name)
+    {
+        string Code = $$"""
+            using Dahonoss.CustomEnumMetadata.Attributes;
+            using System;
+
+            [AttributeUsage(AttributeTargets.Field, AllowMultiple = false)]
+            [CustomMetadataProvider]
+            public class MyMetadataAttribute : Attribute
+            {
+                public string? {{name}} { get; set; }
+            }
+
+            [HasCustomMetadata(IncludeStandardEnumMethods = false)]
+            public enum MyEnum
+            {
+                [MyMetadata({{name}} = "The First One")]
+                First
+            }
+            """;
+
+        var result = ExecuteGenerator(Code);
+
+        Assert.IsFalse(result.Diagnostics.Any(static d => d.Severity == DiagnosticSeverity.Error && d.Id == "CEM015"));
     }
 }

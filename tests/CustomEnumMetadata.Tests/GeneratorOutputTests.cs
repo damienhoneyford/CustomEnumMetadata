@@ -9,20 +9,29 @@ public class GeneratorOutputTests : GeneratorTestsBase
     [GeneratorTestData("SimpleEnumWithoutMetadataProviders")]
     [GeneratorTestData("SimpleEnumWithOnlyPublicMetadataProperties")]
     [GeneratorTestData("SimpleEnumWithSingleAltId")]
+    [GeneratorTestData("SimpleEnumWithSingleAltIdAndExplicitPluralName")]
     [GeneratorTestData("SimpleEnumWithMultipleAltIds")]
+    [GeneratorTestData("SimpleEnumWithMultipleAltIdsAndExplicitSingularName")]
     [GeneratorTestData("SimpleEnumWithDateTimeConversion")]
     [GeneratorTestData("SimpleEnumWithBigIntegerConversionAndSpecificCulture")]
     [GeneratorTestData("SimpleEnumWithRuntimeConversionToDecimal")]
     [GeneratorTestData("SimpleEnumInsideGenericClass")]
-    public void Generator_EmitsCorrectCode(string dataId, string inputCode, string expectedOutputCode)
+    public void Generator_EmitsCorrectCode(string dataId, string inputCode, string? expectedOutputCode)
     {
         var result = ExecuteGenerator(inputCode);
         var generatedContent = result.GeneratedTrees.SingleOrDefault(t => t.FilePath.StartsWith(BaseGeneratorOutputPath) && t.FilePath.EndsWith($"{dataId}.g.cs"));
-        var expectedOutput = CreateSyntaxTree(expectedOutputCode);
+        var expectedOutput = expectedOutputCode is not null
+            ? CreateSyntaxTree(expectedOutputCode)
+            : null;
 
         Assert.IsEmpty(result.Diagnostics);
-        Assert.IsNotNull(generatedContent);
-        Assert.IsTrue(expectedOutput.IsEquivalentTo(generatedContent));
+        if (expectedOutputCode is null)
+            Assert.IsNull(generatedContent);
+        else
+        {
+            Assert.IsNotNull(generatedContent);
+            Assert.IsTrue(expectedOutput!.IsEquivalentTo(generatedContent));
+        }
     }
 
     [TestMethod(DisplayName = "Native Attribute Data Type Tests")]
@@ -91,7 +100,7 @@ public class GeneratorOutputTests : GeneratorTestsBase
 
         var result = driver.GetRunResult();
         var generatedContent = result.GeneratedTrees.SingleOrDefault(static t => t.FilePath == $"{BaseGeneratorOutputPath}\\TestEnum.g.cs");
-        var expectedOutput = CreateSyntaxTree(output);
+        var expectedOutput = CreateSyntaxTree(output!);
 
         Assert.IsEmpty(result.Diagnostics);
         Assert.IsNotNull(generatedContent);

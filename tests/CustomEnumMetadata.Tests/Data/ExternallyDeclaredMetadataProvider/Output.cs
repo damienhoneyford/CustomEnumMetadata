@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class TestEnumExtensions
+public static partial class TestEnumExtensions
 {
     extension(TestEnum enumValue)
     {
@@ -23,6 +23,7 @@ public static class TestEnumExtensions
             return false;
         }
 
+        [return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]
         public string? GetExternalValueOrDefault(string? defaultValue = default) => TryGetExternalValue(enumValue, out var result)
             ? result
             : defaultValue;

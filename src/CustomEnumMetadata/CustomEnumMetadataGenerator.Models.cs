@@ -1,6 +1,8 @@
 ﻿using Dahonoss.CustomEnumMetadata.Extensions;
 using Dahonoss.CustomEnumMetadata.Infrastructure;
 using Microsoft.CodeAnalysis;
+using System.Collections;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
 namespace Dahonoss.CustomEnumMetadata;
@@ -8,7 +10,7 @@ namespace Dahonoss.CustomEnumMetadata;
 public partial class CustomEnumMetadataGenerator
 {
     [Flags]
-    private enum EnumMemberMetadataFlags
+    internal enum EnumMemberMetadataFlags
     {
         None = 0,
         IsAlternateId = 1,
@@ -46,21 +48,32 @@ public partial class CustomEnumMetadataGenerator
         SystemUInt64
     }
 
-    private abstract record class EnumValue(TypeName TypeName, MetadataDataType UnderlyingDataType)
+    internal abstract record class EnumValue(TypeName TypeName, MetadataDataType UnderlyingDataType)
     {
         public EnumValue<TInt>? As<TInt>() => this as EnumValue<TInt>;
     }
-    private sealed record class EnumValue<TInt>(TypeName TypeName, MetadataDataType UnderlyingDataType, TInt Value) : EnumValue(TypeName, UnderlyingDataType);
+    internal sealed record class EnumValue<TInt>(TypeName TypeName, MetadataDataType UnderlyingDataType, TInt Value) : EnumValue(TypeName, UnderlyingDataType);
 
-    private sealed class EnumValueCollection(TypeName enumTypeName, params IEnumerable<EnumValue> enumValues) : List<EnumValue>(enumValues)
+    internal sealed class EnumValueCollection(TypeName enumTypeName, params IEnumerable<EnumValue> enumValues) : IReadOnlyList<EnumValue>
     {
+        private readonly ImmutableArray<EnumValue> _enumValues = [..enumValues];
+
         public TypeName EnumTypeName { get; } = enumTypeName;
+
+        public int Count => _enumValues.Length;
+
+        public EnumValue this[int index] => _enumValues[index];
+
+        public IEnumerator<EnumValue> GetEnumerator() => ((IEnumerable<EnumValue>)_enumValues).GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
-    private abstract class Metadata(string name, TypeName inputTypeName, MetadataDataType inputDataType, TypeName? overrideTypeName, MetadataDataType outputDataType, string? cultureName, EnumMemberMetadataFlags flags)
+    internal abstract class Metadata(string name, TypeName inputTypeName, MetadataDataType inputDataType, TypeName? overrideTypeName, MetadataDataType outputDataType, string? cultureName, EnumMemberMetadataFlags flags)
         : IEquatable<Metadata>
     {
         public string Name { get; } = name;
+        public string? AlternateName { get; init; }
         public TypeName InputTypeName { get; } = inputTypeName;
         public MetadataDataType InputDataType { get; } = inputDataType;
         public virtual bool IsArray => TypeName.IsArray;
@@ -75,6 +88,8 @@ public partial class CustomEnumMetadataGenerator
 
         public bool IsSupported => OutputDataType != MetadataDataType.Unsupported;
 
+        public bool IsAltId => (Flags & EnumMemberMetadataFlags.IsAlternateId) == EnumMemberMetadataFlags.IsAlternateId;
+
         public TypeName TypeName => OverrideTypeName ?? InputTypeName;
 
         public virtual bool Equals(Metadata? other)
@@ -82,7 +97,11 @@ public partial class CustomEnumMetadataGenerator
             if (other is null)
                 return false;
 
+            if (ReferenceEquals(this, other))
+                return true;
+
             return Name == other.Name &&
+                   AlternateName == other.AlternateName &&
                    InputTypeName == other.InputTypeName &&
                    InputDataType == other.InputDataType &&
                    OverrideTypeName == other.OverrideTypeName &&
@@ -103,6 +122,7 @@ public partial class CustomEnumMetadataGenerator
         {
             HashCode rtn = new();
             rtn.Add(Name);
+            rtn.Add(AlternateName);
             rtn.Add(InputTypeName);
             rtn.Add(InputDataType);
             rtn.Add(OverrideTypeName);
@@ -114,7 +134,7 @@ public partial class CustomEnumMetadataGenerator
         }
     }
 
-    private class EnumMemberMetadata : Metadata, IEquatable<EnumMemberMetadata>
+    internal class EnumMemberMetadata : Metadata, IEquatable<EnumMemberMetadata>
     {
         protected EnumMemberMetadata(string name, TypeName inputTypeName, MetadataDataType inputDataType, TypeName? overrideTypeName, MetadataDataType outputDataType, string? cultureName, EnumMemberMetadataFlags flags)
             : base(name, inputTypeName, inputDataType, overrideTypeName, outputDataType, cultureName, flags)
@@ -169,7 +189,10 @@ public partial class CustomEnumMetadataGenerator
                 definition.InputTypeName, definition.InputDataType,
                 overrideOutputTypeName ?? definition.OverrideTypeName,
                 overrideOutputDataType ?? definition.OutputDataType,
-                definition.CultureName, overrideFlags ?? definition.Flags);
+                definition.CultureName, overrideFlags ?? definition.Flags)
+            {
+                AlternateName = definition.AlternateName
+            };
         }
 
         public static EnumMemberMetadata<TValue> Create<TValue>(Metadata definition, IReadOnlyCollection<TValue?> values,
@@ -179,19 +202,25 @@ public partial class CustomEnumMetadataGenerator
                 definition.InputTypeName, definition.InputDataType,
                 overrideOutputTypeName ?? definition.OverrideTypeName,
                 overrideOutputDataType ?? definition.OutputDataType,
-                definition.CultureName, overrideFlags ?? definition.Flags);
+                definition.CultureName, overrideFlags ?? definition.Flags)
+            {
+                AlternateName = definition.AlternateName
+            };
         }
 
         public static EnumMemberMetadata Null(Metadata definition)
         {
             return new EnumMemberMetadata(definition.Name, definition.InputTypeName, definition.InputDataType,
-                definition.OverrideTypeName, definition.OutputDataType, definition.CultureName, definition.Flags);
+                definition.OverrideTypeName, definition.OutputDataType, definition.CultureName, definition.Flags)
+            {
+                AlternateName = definition.AlternateName
+            };
         }
     }
 
-    private sealed class EnumMemberMetadata<TValue> : EnumMemberMetadata, IEquatable<EnumMemberMetadata<TValue>>
+    internal sealed class EnumMemberMetadata<TValue> : EnumMemberMetadata, IEquatable<EnumMemberMetadata<TValue>>
     {
-        public EnumMemberMetadata(string name, TValue value, TypeName inputTypeName, MetadataDataType inputDataType,
+        internal EnumMemberMetadata(string name, TValue value, TypeName inputTypeName, MetadataDataType inputDataType,
             TypeName? overrideTypeName, MetadataDataType outputDataType, string? cultureName, EnumMemberMetadataFlags flags)
 
             : base(name, inputTypeName, inputDataType, overrideTypeName, outputDataType, cultureName, flags)
@@ -202,7 +231,7 @@ public partial class CustomEnumMetadataGenerator
             IsNull = false;
         }
 
-        public EnumMemberMetadata(string name, IReadOnlyCollection<TValue?> values, TypeName inputTypeName, MetadataDataType inputDataType,
+        internal EnumMemberMetadata(string name, IReadOnlyCollection<TValue?> values, TypeName inputTypeName, MetadataDataType inputDataType,
             TypeName? overrideTypeName, MetadataDataType outputDataType, string? cultureName, EnumMemberMetadataFlags flags)
 
             : base(name, inputTypeName, inputDataType, overrideTypeName, outputDataType, cultureName, flags)
@@ -247,35 +276,24 @@ public partial class CustomEnumMetadataGenerator
         }
     }
 
-    private sealed record EnumMemberSpec(long Value, string Name, EquatableArray<EnumMemberMetadata> Metadata);
+    internal sealed record EnumMemberSpec(long Value, string Name, EquatableArray<EnumMemberMetadata> Metadata);
 
-    private sealed record EnumSpec(TypeName TypeName, string UnderlyingTypeName, string Accessibility, bool IncludeStandardEnumMethods, EquatableArray<EnumMemberSpec> Members);
+    internal sealed record EnumSpec(TypeName TypeName, string UnderlyingTypeName, string Accessibility, bool IncludeStandardEnumMethods, EquatableArray<EnumMemberSpec> Members);
 
-    private sealed class MetadataProviderValue(string name, TypeName inputTypeName, MetadataDataType inputDataType, TypeName? overrideTypeName, MetadataDataType outputDataType, string? cultureName, Location? location, EnumMemberMetadataFlags flags)
+    internal sealed class MetadataProviderValue(string name, TypeName inputTypeName, MetadataDataType inputDataType, TypeName? overrideTypeName, MetadataDataType outputDataType, string? cultureName, Location? location, EnumMemberMetadataFlags flags)
         : Metadata ( name, inputTypeName, inputDataType, overrideTypeName, outputDataType, cultureName, flags), IEquatable<MetadataProviderValue>
     {
         public Location? Location { get; } = location;
 
         public bool Equals(MetadataProviderValue other)
         {
-            if (!base.Equals(other))
-                return false;
-
-            var isNull = Location is null;
-            var otherIsNull = other.Location is null;
-
-            if (isNull && otherIsNull)
-                return true;
-            else if (isNull != otherIsNull)
-                return false;
-
-            return Location!.Equals(other.Location);
+            return base.Equals(other);
         }
     }
 
-    private sealed record MetadataProvider(string FullTypeName, Location? Location, EquatableArray<MetadataProviderValue> Values);
+    internal sealed record MetadataProvider(string FullTypeName, Location? Location, EquatableArray<MetadataProviderValue> Values);
 
-    private sealed class PerElementEqualityComparer : IEqualityComparer<object?>
+    internal sealed class PerElementEqualityComparer : IEqualityComparer<object?>
     {
         public static readonly PerElementEqualityComparer Instance = new();
 

@@ -15,16 +15,20 @@
     <PackageTags>enum;enumeration;metadata;attribute;attributes;reflection;aot</PackageTags>
     <Description>Add powerful Metadata for your Enumerated Types that's easy and fast to access at runtime.</Description>
     <Copyright>Copyright (c) Damien Honeyford 2026</Copyright>
-	<VersionPrefix>1.0.1</VersionPrefix>
+	<VersionPrefix>2.0.0</VersionPrefix>
 	<IncludeBuildOutput>false</IncludeBuildOutput>
 	<PackageLicenseExpression>MIT</PackageLicenseExpression>
 	<PackageProjectUrl>https://github.com/damienhoneyford/CustomEnumMetadata</PackageProjectUrl>
 	<RepositoryUrl>https://github.com/damienhoneyford/CustomEnumMetadata</RepositoryUrl>
 	<PackageIcon>Package_Icon.png</PackageIcon>
-	<PackageReleaseNotes>- Added MetadataValueAttribute&lt;T&gt;, which provides a more succinct way of declaring type conversions for your metadata
-- Added support for Custom Metadata Providers declared in other Assemblies
-- Minor fixes
-- More unit tests</PackageReleaseNotes>
+	<PackageReleaseNotes>
+		- Alternative Identifier naming fix when using multiple values [Breaking]
+		- Added checks for several possible naming issues [Breaking]
+		- Added check for Metadata conversion to native Attribute data types
+		- Made Extension class partial to allow for user augmentation
+		- Multiple smaller bug fixes
+		- Lots more unit tests
+	</PackageReleaseNotes>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">

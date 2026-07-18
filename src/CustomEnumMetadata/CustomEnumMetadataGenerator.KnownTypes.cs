@@ -10,34 +10,34 @@ public partial class CustomEnumMetadataGenerator
     internal sealed class KnownTypes : IEquatable<KnownTypes>
     {
         // This field stops us being able to make KnownTypes a record :-(
-        private readonly Dictionary<TypeName, MetadataDataType> _knownTypeLookup = [];
+        private readonly Dictionary<TypeName, MetadataDataType> _metadataDataTypeMapping = [];
 
         public KnownTypes(Compilation compilation)
         {
-            SystemBoolean = GetSpecialTypeName(SpecialType.System_Boolean);
-            SystemByte = GetSpecialTypeName(SpecialType.System_Byte);
-            SystemChar = GetSpecialTypeName(SpecialType.System_Char);
-            SystemDateOnly = AddTypeMapping(GetTypeName("System.DateOnly", TypeKind.Struct), MetadataDataType.SystemDateOnly);
-            SystemDateTime = GetSpecialTypeName(SpecialType.System_DateTime);
-            SystemDateTimeOffset = AddTypeMapping(GetRequiredTypeName("System.DateTimeOffset", TypeKind.Struct), MetadataDataType.SystemDateTimeOffset);
-            SystemDouble = GetSpecialTypeName(SpecialType.System_Double);
-            SystemGuid = AddTypeMapping(GetRequiredTypeName("System.Guid", TypeKind.Struct), MetadataDataType.SystemGuid);
-            SystemHalf = AddTypeMapping(GetTypeName("System.Half", TypeKind.Struct), MetadataDataType.SystemHalf);
-            SystemInt16 = GetSpecialTypeName(SpecialType.System_Int16);
-            SystemInt32 = GetSpecialTypeName(SpecialType.System_Int32);
-            SystemInt64 = GetSpecialTypeName(SpecialType.System_Int64);
-            SystemInt128 = AddTypeMapping(GetTypeName("System.Int128", TypeKind.Struct), MetadataDataType.SystemIParsable);
+            SystemBoolean = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_Boolean), MetadataDataType.SystemBool);
+            SystemByte = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_Byte), MetadataDataType.SystemByte);
+            SystemChar = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_Char), MetadataDataType.SystemChar);
+            SystemDateOnly = AddMetadataDataTypeMapping(GetTypeName("System.DateOnly", TypeKind.Struct), MetadataDataType.SystemDateOnly);
+            SystemDateTime = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_DateTime), MetadataDataType.SystemDateTime);
+            SystemDateTimeOffset = AddMetadataDataTypeMapping(GetRequiredTypeName("System.DateTimeOffset", TypeKind.Struct), MetadataDataType.SystemDateTimeOffset);
+            SystemDouble = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_Double), MetadataDataType.SystemDouble);
+            SystemGuid = AddMetadataDataTypeMapping(GetRequiredTypeName("System.Guid", TypeKind.Struct), MetadataDataType.SystemGuid);
+            SystemHalf = AddMetadataDataTypeMapping(GetTypeName("System.Half", TypeKind.Struct), MetadataDataType.SystemHalf);
+            SystemInt16 = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_Int16), MetadataDataType.SystemInt16);
+            SystemInt32 = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_Int32), MetadataDataType.SystemInt32);
+            SystemInt64 = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_Int64), MetadataDataType.SystemInt64);
+            SystemInt128 = AddMetadataDataTypeMapping(GetTypeName("System.Int128", TypeKind.Struct), MetadataDataType.SystemIParsable);
             SystemIParsable = GetRequiredTypeName("System.IParsable`1", TypeKind.Interface);
-            SystemNetIpAddress = AddTypeMapping(GetTypeName("System.Net.IPAddress", TypeKind.Class), MetadataDataType.SystemNetIpAddress);
-            SystemNetIpNetwork = AddTypeMapping(GetTypeName("System.Net.IPNetwork", TypeKind.Struct), MetadataDataType.SystemIParsable);
+            SystemNetIpAddress = AddMetadataDataTypeMapping(GetTypeName("System.Net.IPAddress", TypeKind.Class), MetadataDataType.SystemNetIpAddress);
+            SystemNetIpNetwork = AddMetadataDataTypeMapping(GetTypeName("System.Net.IPNetwork", TypeKind.Struct), MetadataDataType.SystemIParsable);
             SystemObject = GetSpecialTypeName(SpecialType.System_Object);
-            SystemString = AddTypeMapping(GetSpecialTypeName(SpecialType.System_String), MetadataDataType.SystemString);
-            SystemStringArray = AddTypeMapping(SystemString.MakeArrayTypeName(), MetadataDataType.SystemString);
-            SystemSingle = GetSpecialTypeName(SpecialType.System_Single);
-            SystemTimeOnly = AddTypeMapping(GetTypeName("System.TimeOnly", TypeKind.Struct), MetadataDataType.SystemTimeOnly);
-            SystemTimeSpan = AddTypeMapping(GetRequiredTypeName("System.TimeSpan", TypeKind.Struct), MetadataDataType.SystemTimeSpan);
-            SystemType = AddTypeMapping(GetRequiredTypeName("System.Type", TypeKind.Class), MetadataDataType.SystemType)!;
-            SystemUInt128 = AddTypeMapping(GetTypeName("System.UInt128", TypeKind.Struct), MetadataDataType.SystemIParsable);
+            SystemString = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_String), MetadataDataType.SystemString);
+            SystemStringArray = AddMetadataDataTypeMapping(SystemString.MakeArrayTypeName(), MetadataDataType.SystemString);
+            SystemSingle = AddMetadataDataTypeMapping(GetSpecialTypeName(SpecialType.System_Single), MetadataDataType.SystemSingle);
+            SystemTimeOnly = AddMetadataDataTypeMapping(GetTypeName("System.TimeOnly", TypeKind.Struct), MetadataDataType.SystemTimeOnly);
+            SystemTimeSpan = AddMetadataDataTypeMapping(GetRequiredTypeName("System.TimeSpan", TypeKind.Struct), MetadataDataType.SystemTimeSpan);
+            SystemType = AddMetadataDataTypeMapping(GetRequiredTypeName("System.Type", TypeKind.Class), MetadataDataType.SystemType)!;
+            SystemUInt128 = AddMetadataDataTypeMapping(GetTypeName("System.UInt128", TypeKind.Struct), MetadataDataType.SystemIParsable);
 
             CustomMetadataProviderAttribute = GetRequiredTypeName($"{AttributeNamespace}.{CustomMetadataProviderAttributeName}", TypeKind.Class);
             AlternateIdAttribute = GetRequiredTypeName($"{AttributeNamespace}.{AlternativeIdAttributeName}", TypeKind.Class);
@@ -80,10 +80,10 @@ public partial class CustomEnumMetadataGenerator
             TypeName GetSpecialTypeName(SpecialType specialType) =>
                 TypeName.Parse(compilation.GetSpecialType(specialType), NullableContextOptions, true);
 
-            [return: NotNullIfNotNull(nameof(typeName))] TypeName? AddTypeMapping(TypeName? typeName, MetadataDataType dataType)
+            [return: NotNullIfNotNull(nameof(typeName))] TypeName? AddMetadataDataTypeMapping(TypeName? typeName, MetadataDataType dataType)
             {
                 if (typeName is not null)
-                    _knownTypeLookup.Add(typeName, dataType);
+                    _metadataDataTypeMapping.Add(typeName, dataType);
 
                 return typeName;
             }
@@ -127,7 +127,7 @@ public partial class CustomEnumMetadataGenerator
 
         public bool TryGetMetadataDataType(TypeName typeName, out MetadataDataType dataType)
         {
-            return _knownTypeLookup.TryGetValue(typeName, out dataType);
+            return _metadataDataTypeMapping.TryGetValue(typeName, out dataType);
         }
 
         public override bool Equals(object obj)

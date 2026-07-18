@@ -77,7 +77,7 @@ public sealed partial class CustomEnumMetadataGenerator : IIncrementalGenerator
             .WithTrackingName("CustomMetadataEnumsResult");
 
         var justCode = pipeline
-            .Where(static t => t.model is not null)
+            .Where(static t => t.model is not null && (t.model.IncludeStandardEnumMethods || t.model.Members.Any(static m => !m.Metadata.IsEmpty)))
             .Select(static (t, _) => (EnumModel: t.model!, t.KnownTypes))
             .WithTrackingName("GeneratableCode");
 

@@ -48,6 +48,7 @@ internal class GeneratorTestConversionTypesAttribute : Attribute, ITestDataSourc
 
             var tryGetValueTypeNameAndModifier = "out " + typeName;
             var getValueOrDefaultTypeName = typeName;
+            var getValueOrDefaultResultNullability = "";
             var getValueTypeName = typeName;
 
             if (!IsValueType(dataType))
@@ -57,10 +58,12 @@ internal class GeneratorTestConversionTypesAttribute : Attribute, ITestDataSourc
 
                 tryGetValueTypeNameAndModifier = $"{nullableAttribute}{tryGetValueTypeNameAndModifier}{nullableAnnotation}";
                 getValueOrDefaultTypeName += nullableAnnotation;
+                getValueOrDefaultResultNullability = "[return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]";
             }
 
-            var output = templateOutput
+            var output = templateOutput!
                 .Replace("{{TryGetValueDataTypeAndModifier}}", tryGetValueTypeNameAndModifier)
+                .Replace("{{GetValueOrDefaultResultNullability}}", getValueOrDefaultResultNullability)
                 .Replace("{{GetValueOrDefaultDataType}}", getValueOrDefaultTypeName)
                 .Replace("{{GetValueDataType}}", getValueTypeName)
                 .Replace("{{Value}}", FormatOutputValue(value));
@@ -81,8 +84,9 @@ internal class GeneratorTestConversionTypesAttribute : Attribute, ITestDataSourc
             var getValueOrDefaultTypeName = typeName;
             var getValueTypeName = typeName;
 
-            var output = templateOutput
+            var output = templateOutput!
                 .Replace("{{TryGetValueDataTypeAndModifier}}", tryGetValueTypeNameAndModifier)
+                .Replace("{{GetValueOrDefaultResultNullability}}", "")
                 .Replace("{{GetValueOrDefaultDataType}}", getValueOrDefaultTypeName)
                 .Replace("{{GetValueDataType}}", getValueTypeName)
                 .Replace("{{Value}}", $"[{string.Join(", ", values.Select(FormatOutputValue))}]");

@@ -1,7 +1,7 @@
 ﻿using Microsoft.CodeAnalysis;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Dahonoss.CustomEnumMetadata.Infrastructure;
 
@@ -174,21 +174,43 @@ internal sealed class TypeName : IFormattable
     /// Gets the name for this <see cref="TypeName"/>, excluding the Namespace but
     /// including any Generic arguments (or parameters) and Array specifiers
     /// </summary>
+    /// <param name="omitGlobalNamespace">
+    /// Specifies whether to exclude the Global Namespace from any Generic
+    /// arguments
+    /// </param>
     /// <returns>
     /// A <see cref="string"/> representation of the <see cref="TypeName"/>, sans
     /// the Namespace
     /// </returns>
-    public string GetTypeNameOnly()
+    public string GetTypeNameOnly(bool omitGlobalNamespace = false)
     {
         if (IsGeneric && OriginalDefinition?.SpecialType == SpecialType.System_Nullable_T && Arity == 1)
-            return $"{GenericArguments[0].GetTypeNameOnly()}?";
+            return $"{GenericArguments[0].GetTypeNameOnly(omitGlobalNamespace)}?";
 
-        if (!HasNamespace)
+        if (!HasNamespace && Arity == 0)
             return GetFullName();
 
         var parts = _nameParts[(_namespaceNameRange.End.GetOffset(_nameParts.Count) + 1)..];
 
-        return string.Concat(parts);
+        if (!omitGlobalNamespace)
+            return string.Concat(parts);
+
+        return string.Concat(GetNamePartsExcludingGlobalNamespace(parts));
+
+        static IEnumerable<string> GetNamePartsExcludingGlobalNamespace(ImmutableArraySegment<TypeNamePart> nameParts)
+        {
+            for (int i = 0; i < nameParts.Count; i++)
+            {
+                ref readonly var part = ref nameParts.ItemRef(i);
+                if (part.IsGlobalNamespace)
+                {
+                    // Skip the following "::" too
+                    i++;
+                }
+                else
+                    yield return part.Name;
+            }
+        }
     }
 
     /// <summary>
@@ -352,7 +374,7 @@ internal sealed class TypeName : IFormattable
         _nameParts.CopyTo(newNameParts);
         newNameParts[^1] = new(SymbolDisplayPartKind.Punctuation, "?");
 
-        return new(ImmutableArrayAccessors<TypeNamePart>.AsImmutable(newNameParts), _namespaceNameRange, Name, SpecialType, TypeKind, GenericArguments)
+        return new(ImmutableCollectionsMarshal.AsImmutableArray(newNameParts), _namespaceNameRange, Name, SpecialType, TypeKind, GenericArguments)
         {
             ContainingType = ContainingType,
             OriginalDefinition = OriginalDefinition,
@@ -393,13 +415,15 @@ internal sealed class TypeName : IFormattable
 
     public override string ToString() => GetFullName();
 
-    public string? ToString(string format, IFormatProvider? formatProvider)
+    public string? ToString(string? format, IFormatProvider? formatProvider)
     {
         return format switch
         {
+            null => GetFullName(),
             "n" => GetNamespaceName(true),
             "N" => GetNamespaceName(),
-            "t" or "T" => GetTypeNameOnly(),
+            "t" => GetTypeNameOnly(true),
+            "T" => GetTypeNameOnly(),
             "f" => GetFullName(true),
             "F" => GetFullName(),
             _ => throw new FormatException()
@@ -619,40 +643,15 @@ internal sealed class TypeName : IFormattable
         _ => right is not NullableAnnotation.Annotated
     };
 
-    public static bool operator ==(TypeName? left, TypeName? right) => left?.Equals(right) is true;
+    public static bool operator ==(TypeName? left, TypeName? right)
+    {
+        if (left is null)
+            return right is null;
+
+        return left.Equals(right);
+    }
 
     public static bool operator !=(TypeName? left, TypeName? right) => !(left == right);
-
-    /// <summary>
-    /// Provides access to the inner workings of <see cref="ImmutableArray{T}"/>
-    /// </summary>
-    private static class ImmutableArrayAccessors<T>
-    {
-        /// <summary>
-        /// Creates an <see cref="ImmutableArray{T}"/> from the given array directly without
-        /// any further allocations or copy operations
-        /// </summary>
-        /// <param name="array">
-        /// The array to 'make immutable'
-        /// </param>
-        /// <returns>
-        /// A new <see cref="ImmutableArray{T}"/> instance that wraps the given <paramref name="array"/>
-        /// </returns>
-        [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
-        internal static extern ImmutableArray<T> AsImmutable(T[]? array);
-
-        /// <summary>
-        /// Gets the underlying array from an <see cref="ImmutableArray{T}"/>
-        /// </summary>
-        /// <param name="immutableArray">
-        /// The <see cref="ImmutableArray{T}"/> to get the underlying array from
-        /// </param>
-        /// <returns>
-        /// The internal array from an <see cref="ImmutableArray{T}"/>
-        /// </returns>
-        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "array")]
-        internal static extern ref readonly T[]? GetArray(ref ImmutableArray<T> immutableArray);
-    }
 
     internal static TypeName Parse(ITypeSymbol typeSymbol, bool omitGlobalNamespace = true) => Parse(typeSymbol, NullableContextOptions.Enable, omitGlobalNamespace);
 
@@ -678,7 +677,7 @@ internal sealed class TypeName : IFormattable
         // Don't use ImmutableArray.Create here as it will create a copy of the array passed to it
         // which is an un-necessary allocation/copy operation and will also stop us from being able
         // to share the underlying array between interconnected TypeName instances
-        return BuildFromDisplayParts(displayParts, ImmutableArrayAccessors<TypeNamePart>.AsImmutable(typeNameParts));
+        return BuildFromDisplayParts(displayParts, ImmutableCollectionsMarshal.AsImmutableArray(typeNameParts));
 
         TypeName BuildFromDisplayParts(ImmutableArraySegment<SymbolDisplayPart> displayParts, ImmutableArraySegment<TypeNamePart> typeNameParts, bool isGenericParamOrArg = false)
         {
@@ -717,6 +716,7 @@ internal sealed class TypeName : IFormattable
                         }
                         break;
                     case SymbolDisplayPartKind.ClassName:
+                    case SymbolDisplayPartKind.DelegateName:
                     case SymbolDisplayPartKind.EnumName:
                     case SymbolDisplayPartKind.InterfaceName:
                     case SymbolDisplayPartKind.RecordClassName:
@@ -784,6 +784,8 @@ internal sealed class TypeName : IFormattable
                                 break;
                         }
                         break;
+                    case SymbolDisplayPartKind.ErrorTypeName:
+                        throw new InvalidOperationException("Cannot parse an Unknown Type Name");
                 }
             }
             return BuildResult(typeNameParts);
@@ -812,12 +814,6 @@ internal sealed class TypeName : IFormattable
                     case INamedTypeSymbol { Arity: > 0 } genericType when !ReferenceEquals(genericType, genericType.OriginalDefinition):
                         genericDefinition = Parse(genericType.OriginalDefinition, nullableContext, omitGlobalNamespace);
                         break;
-
-                    // Strip the '?'; we're converting it to the long form Nullable<T>
-                    //case ITypeSymbol { IsValueType: true } when typeNullable == NullableAnnotation.Annotated:
-                    //    typeNullable = NullableAnnotation.NotAnnotated;
-                    //    trimEnd = 1;
-                    //    break;
                 }
                 var rtn = new TypeName(typeNameParts.SubSegment(trimStart, typeNameParts.Count - trimStart - trimEnd), new(0, nsEnd), typeSymbol.Name, typeSymbol.SpecialType, typeSymbol.TypeKind, genericParamsOrArgs)
                 {
@@ -827,10 +823,6 @@ internal sealed class TypeName : IFormattable
                     Rank = arrayRank,
                     ElementTypeName = elementTypeName
                 };
-                //if (typeSymbol.IsValueType && typeNullable == NullableAnnotation.Annotated && !rtn.IsGeneric)
-                //{
-                //    rtn = NullableT.MakeGenericTypeName(rtn);
-                //}
                 return rtn;
             }
 
@@ -838,11 +830,57 @@ internal sealed class TypeName : IFormattable
             {
                 var source = segment.Array;
 
-                ref readonly var array = ref ImmutableArrayAccessors<TypeNamePart>.GetArray(ref source);
+                var array = ImmutableCollectionsMarshal.AsArray(source);
 
                 return array.AsSpan(segment.Offset, segment.Count);
             }
         }
+    }
+
+    internal static TypeName CreateSimple(string nameOnly, TypeKind typeKind, SpecialType specialType)
+    {
+        return new(ImmutableArray.Create(GetTypeName(nameOnly, typeKind)), default, nameOnly, specialType, typeKind);
+    }
+
+    internal static TypeName CreateSimple(string namespaceName, string name, TypeKind typeKind, SpecialType specialType)
+    {
+        var typeName = GetTypeName(name, typeKind);
+        var namespaceParts = namespaceName.Split('.');
+        var nameParts = ImmutableArray.CreateBuilder<TypeNamePart>(namespaceParts.Length * 2 + 1);
+        for (int i = 0; i < namespaceParts.Length; i++)
+        {
+            var part = namespaceParts[i];
+
+            if (part.StartsWith("global::"))
+            {
+                if (i != 0)
+                    throw new ArgumentException("The namespace is malformed", nameof(namespaceName));
+
+                part = part[8..];
+                nameParts.AddRange(TypeNamePart.GlobalNamespace);
+            }
+            nameParts.Add(new(SymbolDisplayPartKind.NamespaceName, part));
+            nameParts.Add(TypeNamePart.Dot);
+        }
+        var nsEnd = nameParts.Count - 1;
+
+        nameParts.Add(typeName);
+
+        return new TypeName(nameParts.ToImmutable(), new(0, nsEnd), name, specialType, typeKind);
+    }
+
+    private static TypeNamePart GetTypeName(string name, TypeKind typeKind)
+    {
+        if (name.IndexOfAny(['<', '.']) != -1)
+            throw new ArgumentException("Only simple Type Names can be built using this method");
+
+        return new(typeKind switch
+        {
+            TypeKind.Class => SymbolDisplayPartKind.ClassName,
+            TypeKind.Enum => SymbolDisplayPartKind.EnumName,
+            TypeKind.Struct => SymbolDisplayPartKind.StructName,
+            _ => throw new ArgumentException("Only simple Type Names can be built using this method")
+        }, name);
     }
 
     private enum NameTokenKind

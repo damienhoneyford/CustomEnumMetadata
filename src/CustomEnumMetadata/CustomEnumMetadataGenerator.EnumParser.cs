@@ -124,7 +124,8 @@ public partial class CustomEnumMetadataGenerator
         private EnumMemberSpec ParseMember(IFieldSymbol member)
         {
             var attributes = member.GetAttributes();
-            List<EnumMemberMetadata> metadata = [];
+            ImmutableArray<EnumMemberMetadata>.Builder metadata = ImmutableArray.CreateBuilder<EnumMemberMetadata>();
+            Dictionary<string, EnumMemberMetadata> altIdsByAltName = [];
 
             foreach (var attr in attributes)
             {
@@ -134,19 +135,62 @@ public partial class CustomEnumMetadataGenerator
 
                     if (_metadataProviders.TryGetValue(attributeTypeNameString, out var metadataProvider))
                     {
-                        metadata.AddRange(ParseCustomMetadataAttribute(attr, metadataProvider));
+                        AddMetadataItems(ParseCustomMetadataAttribute(attr, metadataProvider));
                     }
                     else if (MetadataProviderParser.TryParse(attr.AttributeClass, null, _knownTypes, out metadataProvider) && !_metadataProviders.ContainsKey(attributeTypeNameString))
                     {
                         // Likely a CustomMetadataProvider defined in a separate Assembly which means we don't know about it
                         _metadataProviders.Add(attributeTypeNameString, metadataProvider);
 
-                        metadata.AddRange(ParseCustomMetadataAttribute(attr, metadataProvider));
+                        AddMetadataItems(ParseCustomMetadataAttribute(attr, metadataProvider));
                     }
                 }
             }
 
-            return new EnumMemberSpec(Convert.ToInt64(member.ConstantValue), member.Name, metadata.ToImmutableArray().AsEquatableArray());
+            // We need to make sure that the singluar/plural names for AltId properties don't
+            // clash with any existing Metadata
+            if (altIdsByAltName.Count > 0)
+            {
+                foreach (var kvp in altIdsByAltName)
+                {
+                    var (altIdAltName, metadataItem) = (kvp.Key, kvp.Value);
+
+                    if (_metadataRegistry.TryGetDeclaringType(altIdAltName, out _))
+                    {
+                        // Name clash with an existing piece of Metadata
+                        var location = _metadataRegistry.TryGetDeclaringType(metadataItem.Name, out var declaringType)
+                                ? declaringType.Locations[0].Clone()
+                                : null;
+
+                        Diagnostics.Add(Diagnostic.Create(AlternateIdSingularOrPluralNameClash, location, metadataItem.AlternateName, metadataItem.Name));
+                        metadata.Remove(metadataItem);
+                    }
+                }
+            }
+
+            return new EnumMemberSpec(Convert.ToInt64(member.ConstantValue), member.Name, metadata.ToImmutable().AsEquatableArray());
+
+            void AddMetadataItems(IEnumerable<EnumMemberMetadata> metadataItems)
+            {
+                foreach (var metadataItem in metadataItems)
+                {
+                    if (metadataItem.IsAltId && metadataItem.AlternateName is not null)
+                    {
+                        if (altIdsByAltName.ContainsKey(metadataItem.AlternateName))
+                        {
+                            // Name clash with another AltId
+                            var location = _metadataRegistry.TryGetDeclaringType(metadataItem.Name, out var declaringType)
+                                ? declaringType.Locations[0].Clone()
+                                : null;
+
+                            Diagnostics.Add(Diagnostic.Create(AlternateIdSingularOrPluralNameClash, location, metadataItem.AlternateName, metadataItem.Name));
+                            continue;
+                        }
+                        altIdsByAltName.Add(metadataItem.AlternateName, metadataItem);
+                    }
+                    metadata.Add(metadataItem);
+                }
+            }
         }
 
         private IEnumerable<EnumMemberMetadata> ParseCustomMetadataAttribute(AttributeData attributeData, MetadataProvider metadataProvider)
@@ -194,21 +238,27 @@ public partial class CustomEnumMetadataGenerator
 
         private EnumMemberMetadata? ParseCustomMetadataAttributeArgument(AttributeData attributeData, MetadataProviderValue metadataProviderValue, TypedConstant metadataValue)
         {
+            const string Name = nameof(Name);       // Standard Enum Method GetName
+            const string Names = nameof(Names);     // Standard Enum Method GetNames
+            const string Values = nameof(Values);   // Standard Enum Method GetValues
+
             EnumMemberMetadataFlags flags = metadataProviderValue.Flags;
-            var isKnownMeta = _metadataRegistry.TryGetDeclaringType(metadataProviderValue.Name, out var originalDeclarationOwner);
             var location = attributeData.ApplicationSyntaxReference.GetLocation();
             var isAltId = false;
 
-            if (isKnownMeta)
+            // Check the name of the Metadata won't clash with one of the Standard Enum Methods (if enabled)
+            // once it is emitted as a method, e.g. Name -> GetName, Values -> GetValues
+            if (_options.IncludeStandardEnumMethods && metadataProviderValue.Name is Name or Names or Values)
             {
-                if (!SymbolEqualityComparer.Default.Equals(attributeData.AttributeClass, originalDeclarationOwner))
-                {
-                    Diagnostics.Add(Diagnostic.Create(MetadataNameAlreadyInUse, location, metadataProviderValue.Name));
-                    return null;
-                }
+                Diagnostics.Add(Diagnostic.Create(MetadataNameClashesWithStandardEnumMethod, location, metadataProviderValue.Name));
+                return null;
             }
-            else
-                _metadataRegistry.RegisterMetadataOwner(metadataProviderValue.Name, attributeData.AttributeClass!);
+
+            if (!_metadataRegistry.TryRegisterMetadataOwner(metadataProviderValue.Name, attributeData.AttributeClass!))
+            {
+                Diagnostics.Add(Diagnostic.Create(MetadataNameAlreadyInUse, location, metadataProviderValue.Name));
+                return null;
+            }
 
             if (metadataProviderValue.HasConversion && !metadataProviderValue.IsSupported)
             {
@@ -222,12 +272,34 @@ public partial class CustomEnumMetadataGenerator
                     return null;
                 }
                 else
+                {
+                    if (metadataProviderValue is { AlternateName: null, IsArray: true })
+                    {
+                        Diagnostics.Add(Diagnostic.Create(AlternateIdNeedsExplicitPrimaryIdentifier, location, metadataProviderValue.Name));
+                        return null;
+                    }
+                    if (metadataProviderValue.AlternateName is not null)
+                    {
+                        if (!Microsoft.CodeAnalysis.CSharp.SyntaxFacts.IsValidIdentifier(metadataProviderValue.AlternateName))
+                        {
+                            Diagnostics.Add(Diagnostic.Create(AlternateIdPrimaryIdentifierInvalid, location, metadataProviderValue.AlternateName, metadataProviderValue.Name));
+                            return null;
+                        }
+                        // Check the name of the Metadata won't clash with one of the Standard Enum Methods (if enabled)
+                        // once it is emitted as a method, e.g. Name -> GetName, Values -> GetValues
+                        else if (_options.IncludeStandardEnumMethods && metadataProviderValue.AlternateName is Name or Names or Values)
+                        {
+                            Diagnostics.Add(Diagnostic.Create(MetadataNameClashesWithStandardEnumMethod, location, metadataProviderValue.AlternateName));
+                            return null;
+                        }
+                    }
                     isAltId = true;
+                }
             }
 
             if (metadataValue.IsNull)
                 return EnumMemberMetadata.Null(metadataProviderValue);
-
+                
             return metadataProviderValue.OutputDataType switch
             {
                 // Alternate Identifier values
@@ -263,9 +335,17 @@ public partial class CustomEnumMetadataGenerator
                 MetadataDataType.SystemUInt32 => CreateMetadataFromConvertedValue<uint>(metadataProviderValue, metadataValue, uint.TryParse, location, flags),
                 MetadataDataType.SystemUInt64 => CreateMetadataFromConvertedValue<ulong>(metadataProviderValue, metadataValue, ulong.TryParse, location, flags),
 
+                MetadataDataType.Unsupported => CreateMetadataFromUnsupportedType(metadataProviderValue),
+
                 // Anything else is unsupported
                 _ => null
             };
+
+            EnumMemberMetadata? CreateMetadataFromUnsupportedType(MetadataProviderValue metadataProviderValue)
+            {
+                Diagnostics.Add(Diagnostic.Create(MetadataValueUnsupportedType, location, metadataProviderValue.OverrideTypeName));
+                return null;
+            }
 
             EnumMemberMetadata<string>? CreateMetadataFromAltId(MetadataProviderValue definition, TypedConstant value, EnumMemberMetadataFlags flags)
             {
@@ -530,9 +610,14 @@ public partial class CustomEnumMetadataGenerator
                 return declaringType is not null;
             }
 
-            public void RegisterMetadataOwner(string metadataName, INamedTypeSymbol declaringType)
+            public bool TryRegisterMetadataOwner(string metadataName, INamedTypeSymbol declaringType)
             {
+                if (_registry.TryGetValue(metadataName, out var registryItem))
+                {
+                    return SymbolEqualityComparer.Default.Equals(declaringType, registryItem.DeclaringType);
+                }
                 _registry.Add(metadataName, new(declaringType));
+                return true;
             }
 
             public bool TryAddAlternateId(string altIdName, string altIdValue)
@@ -549,7 +634,7 @@ public partial class CustomEnumMetadataGenerator
             private sealed class MetadataRegistryItem(INamedTypeSymbol declaringType)
             {
                 public readonly INamedTypeSymbol DeclaringType = declaringType;
-                public HashSet<string>? AlternateIds;
+                public HashSet<string>? AlternateIds = null;
             }
         }
     }

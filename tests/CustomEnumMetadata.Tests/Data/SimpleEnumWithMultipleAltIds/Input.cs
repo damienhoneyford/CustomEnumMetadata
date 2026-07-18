@@ -5,13 +5,13 @@
 public class MyMetadataAttribute : System.Attribute
 {
     [AlternativeIdentifier]
-    public string[] Name { get; set; }
+    public string[] Names { get; set; }
     public string? Description { get; set; }
 }
 
 [HasCustomMetadata(IncludeStandardEnumMethods = false)]
 public enum SimpleEnumWithMultipleAltIds
 {
-    [MyMetadata(Name = ["Lorien", "1stOne"], Description = "The First One")]
+    [MyMetadata(Names = ["Lorien", "1stOne"], Description = "The First One")]
     First
 }
