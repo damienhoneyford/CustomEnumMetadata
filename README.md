@@ -135,30 +135,43 @@ any others are Secondary.
 [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = true)]
 public class ExtendedColorDataAttribute : Attribute
 {
-    [AlternativeIdentifier]
-    public string[] Shade { get; set; }
+    // Use ExplicitSingularOrPluralName to override the default naming of
+    // the singular version of the property Shades (which would be "Shade"),
+    // giving us methods named 'ParseColor' and 'GetColor' rather than
+    // 'ParseShade' and 'GetShade'
+    [AlternativeIdentifier(ExplicitSingularOrPluralName = "Color")]
+    public string[] Shades { get; set; }
 }
 
 [HasCustomMetadata]
 public enum Color
 {
-    [ExtendedColorData(Shade = ["Burgundy", "Crimson"])]
+    [ExtendedColorData(Shades = ["Red", "Burgundy", "Crimson"])]
     Red,
-    [ExtendedColorData(Shade = ["Forest, "Lime"])]
+    [ExtendedColorData(Shades = ["Green", "Forest", "Lime"])]
     Green,
-    [ExtendedColorData(Shade = ["Azure", "Navy"])]
+    [ExtendedColorData(Shades = ["Blue", "Azure", "Navy"])]
     Blue,
-    [ExtendedColorData(Shade = ["Canary", "Mustard"])]
+    [ExtendedColorData(Shades = ["Yellow", "Canary", "Mustard"])]
     Yellow
 }
 
-var color = Color.ParseShade("Lime"); // Color.Green
-var primaryShade = color.GetShade();  // "Forest"
-var allShades = color.GetShades();    // ["Forest", "Lime"]
+var color = Color.ParseColor("Lime"); // Color.Green
+var primaryShade = color.GetColor();  // "Green"
+var allShades = color.GetShades();    // ["Green", "Forest", "Lime"]
 ```
 
 > 📝 `Parse` and `TryParse` methods are generated for both `string` and `ReadOnlySpan<char>` inputs, mirroring
 > the capabilities of the standard `Enum.Parse` and `Enum.TryParse` functionality.
+
+The following options can be specified on the `AlternativeIdentifierAttribute`:
+
+#### ExplicitSingularOrPluralName
+
+Some of the additional methods generated for Alternative Identifiers require using the 'opposite grammatical number'
+for their name, i.e. a plural when using a `string` property or a singular when using a `string[]`.  When the in-built
+generation of this name is not sufficient or to your liking you can use the `ExplicitSingularOrPluralName` property
+to specify one of your choice instead.
 
 ### MetadataValueAttribute / MetadataValueAttribute\<T>
 
@@ -252,6 +265,15 @@ to be used during conversions.
     since earlier versions are no-longer officially supported any more I cannot guarantee that.
 
 ## Revision History
+
+### Version 2.0.0
+
+- Alternative Identifier naming fix when using multiple values **[Breaking]**
+- Added checks for several possible naming issues **[Breaking]**
+- Added check for Metadata conversion to native Attribute data types
+- Made generated Extension class partial to allow for user augmentation
+- Multiple smaller bug fixes
+- Lots more unit tests
 
 ### Version 1.0.1
 

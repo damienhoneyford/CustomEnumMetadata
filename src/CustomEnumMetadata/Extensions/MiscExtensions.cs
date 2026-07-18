@@ -7,6 +7,7 @@ internal static class MiscExtensions
 {
     extension (HashCode)
     {
+        [ExcludeFromCodeCoverage]
         internal static int Combine<T1, T2>(T1 input1, T2 input2)
         {
             var rtn = new HashCode();
@@ -15,6 +16,7 @@ internal static class MiscExtensions
             return rtn.ToHashCode();
         }
 
+        [ExcludeFromCodeCoverage]
         internal static int Combine<T1, T2, T3>(T1 input1, T2 input2, T3 input3)
         {
             var rtn = new HashCode();

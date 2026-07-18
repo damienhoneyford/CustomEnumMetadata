@@ -18,6 +18,7 @@ namespace System;
 /// A polyfill type that mirrors some methods from <see cref="HashCode"/> on .NET 6.
 /// </summary>
 [Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+[Microsoft.CodeAnalysis.Embedded]
 internal struct HashCode
 {
     private const uint Prime1 = 2654435761U;

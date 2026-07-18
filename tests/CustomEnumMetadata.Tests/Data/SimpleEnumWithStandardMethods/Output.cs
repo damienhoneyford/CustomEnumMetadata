@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumWithStandardMethodsExtensions
+public static partial class SimpleEnumWithStandardMethodsExtensions
 {
     extension(SimpleEnumWithStandardMethods enumValue)
     {

@@ -25,4 +25,29 @@ internal static class RoslynGeneralExtensions
             return Location.Create(syntaxReference.SyntaxTree, syntaxReference.Span);
         }
     }
+
+    extension(AttributeData attributeData)
+    {
+        internal bool TryGetNamedArgument(string name, out TypedConstant value)
+        {
+            value = default;
+
+            foreach (var attr in attributeData.NamedArguments)
+            {
+                if (attr.Key == name)
+                {
+                    value = attr.Value;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        internal Dictionary<string, TypedConstant> GetKeyedNamedArguments()
+        {
+            return attributeData
+                .NamedArguments
+                .ToDictionary(static k => k.Key, static v => v.Value);
+        }
+    }
 }

@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis;
 using System.Buffers;
 using System.CodeDom.Compiler;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace Dahonoss.CustomEnumMetadata.Extensions;
@@ -102,8 +103,19 @@ internal static class IndentedTextWriterExtensions
             return new(codeWriter, null, null, false);
         }
 
-        internal void WriteLines(params string[] lines)
+        /// <summary>
+        /// Writes the given <paramref name="lines"/> to the <see cref="IndentedTextWriter"/>,
+        /// indenting all bar the first line by one level
+        /// </summary>
+        /// <remarks>
+        /// This method is guaranteed to restore the <see cref="IndentedTextWriter.Indent"/>
+        /// to the same level as it was prior to calling the method
+        /// </remarks>
+        internal void WriteLines(params ReadOnlySpan<string> lines)
         {
+            if (lines.IsEmpty)
+                return;
+
             int originalIndent = codeWriter.Indent;
             try
             {
@@ -234,7 +246,7 @@ internal static class IndentedTextWriterExtensions
                     if (newlinePos >= 0)
                     {
                         var line = textSpan[..newlinePos].TrimEnd('\r');
-                        textSpan = newlinePos + 1 > textSpan.Length
+                        textSpan = newlinePos + 1 >= textSpan.Length
                             ? []
                             : textSpan[(newlinePos + 1)..];
 
@@ -314,16 +326,10 @@ internal static class IndentedTextWriterExtensions
                     WriteNamespaceParts(false);
                     break;
                 case "t":
-                    if (s_inScopeNamespaces.TryGetValue(codeWriter, out var inScopeNamespaces))
-                        codeWriter.WriteTypeNameParts(typeName, inScopeNamespaces, NamespaceHandling.None, NamespaceHandling.OmitGlobal);
-                    else
-                        codeWriter.WriteTypeNameParts(typeName, null, NamespaceHandling.None, NamespaceHandling.OmitGlobal);
+                    codeWriter.WriteTypeNameParts(typeName, null, NamespaceHandling.None, NamespaceHandling.OmitGlobal);
                     break;
                 case "T":
-                    if (s_inScopeNamespaces.TryGetValue(codeWriter, out inScopeNamespaces))
-                        codeWriter.WriteTypeNameParts(typeName, inScopeNamespaces, NamespaceHandling.None);
-                    else
-                        codeWriter.WriteTypeNameParts(typeName, null, NamespaceHandling.None);
+                    codeWriter.WriteTypeNameParts(typeName, null, NamespaceHandling.None);
                     break;
                 case "f":
                     codeWriter.Write(typeName.GetFullName(true));
@@ -374,11 +380,14 @@ internal static class IndentedTextWriterExtensions
         /// <see cref="SetGlobalNamespaces(IndentedTextWriter, ImmutableArray{string})"/>
         internal void WriteTypeName(TypeName typeName, bool omitGlobalNamespace = false)
         {
-            if (!s_inScopeNamespaces.TryGetValue(codeWriter, out var inScopeNamespaces))
+            if (typeName.OriginalDefinition?.SpecialType == SpecialType.System_Nullable_T && typeName.Arity == 1)
             {
-                codeWriter.Write(typeName.ToString());
+                codeWriter.WriteTypeName(typeName.GenericArguments[0], omitGlobalNamespace);
+                codeWriter.Write('?');
                 return;
             }
+
+            s_inScopeNamespaces.TryGetValue(codeWriter, out var inScopeNamespaces);
             var namespaceHandling = omitGlobalNamespace
                 ? NamespaceHandling.OmitGlobal
                 : NamespaceHandling.Default;
@@ -404,15 +413,10 @@ internal static class IndentedTextWriterExtensions
             NamespaceHandling namespaceHandling,
             NamespaceHandling embeddedNamespaceHandling = NamespaceHandling.Default)
         {
-            if (namespaceHandling != NamespaceHandling.None)
+            if (TryGetQualifyingNamespace(out var namespaceName))
             {
-                var nsName = typeName.GetNamespaceName(namespaceHandling == NamespaceHandling.OmitGlobal);
-
-                if (nsName is not null && inScopeNamespaces?.Contains(nsName) is false)
-                {
-                    codeWriter.Write(nsName);
-                    codeWriter.Write('.');
-                }
+                codeWriter.Write(namespaceName);
+                codeWriter.Write('.');
             }
             var typeNameRange = typeName.GetTypeNameRange();
 
@@ -455,7 +459,29 @@ internal static class IndentedTextWriterExtensions
                     codeWriter.Write(namePart.Name);
                 }
             }
+
+            bool TryGetQualifyingNamespace([NotNullWhen(true)] out string? namespaceName)
+            {
+                namespaceName = null;
+                // No namespace if we've been asked to omit it
+                if (namespaceHandling == NamespaceHandling.None)
+                    return false;
+
+                var nsName = typeName.GetNamespaceName(namespaceHandling == NamespaceHandling.OmitGlobal);
+
+                // No namespace or doesn't need to be qualified as it's in-scope
+                if (nsName is null || inScopeNamespaces?.Contains(StripGlobal(nsName)) is true)
+                    return false;
+
+                // Namespace is required to qualify the type
+                namespaceName = nsName;
+                return true;
+            }
         }
+
+        private static string StripGlobal(string namespaceName) => namespaceName.StartsWith("global::")
+            ? namespaceName[8..]
+            : namespaceName;
 
         /// <summary>
         /// Specifies an <see cref="ImmutableArray{T}"/> of namespaces which are
@@ -467,7 +493,7 @@ internal static class IndentedTextWriterExtensions
         /// </param>
         internal void SetGlobalNamespaces(ImmutableArray<string> globalNamespaces)
         {
-            _ = s_inScopeNamespaces.GetValue(codeWriter, _ => [.. globalNamespaces]);
+            _ = s_inScopeNamespaces.GetValue(codeWriter, _ => [.. globalNamespaces.Select(StripGlobal)]);
         }
 
         /// <summary>
@@ -489,7 +515,7 @@ internal static class IndentedTextWriterExtensions
                 if (inScopeNamespaces.Add(alias))
                     codeWriter.WritePreformattedLine($"using {alias} = {namespaceName};");
             }
-            else if (inScopeNamespaces.Add(namespaceName))
+            else if (inScopeNamespaces.Add(StripGlobal(namespaceName)))
                 codeWriter.WritePreformattedLine($"using {namespaceName};");
         }
 
@@ -505,7 +531,7 @@ internal static class IndentedTextWriterExtensions
             codeWriter.WritePreformattedLine($"namespace {namespaceName};");
 
             var inScopeNamespaces = s_inScopeNamespaces.GetOrCreateValue(codeWriter);
-            inScopeNamespaces.Add(namespaceName);
+            inScopeNamespaces.Add(namespaceName = StripGlobal(namespaceName));
 
             // Add any parent namespace(s) to the list of in-scope namespaces
             // to allow any types in them to be minimally qualified
@@ -520,7 +546,25 @@ internal static class IndentedTextWriterExtensions
         }
     }
 
-    private enum NamespaceHandling { Default, OmitGlobal, None };
+    /// <summary>
+    /// Specifies how Namespaces should be treated when writing
+    /// them to the <see cref="IndentedTextWriter"/>
+    /// </summary>
+    private enum NamespaceHandling
+    {
+        /// <summary>
+        /// The Namespace should be written verbatim
+        /// </summary>
+        Default,
+        /// <summary>
+        /// The Global Namespace (if present) should be omitted
+        /// </summary>
+        OmitGlobal,
+        /// <summary>
+        /// The whole Namespace should be omitted
+        /// </summary>
+        None
+    };
 
     /// <summary>
     /// Provides an Interpolated String Handler that writes directly to a <see cref="IndentedTextWriter"/>,
@@ -538,18 +582,62 @@ internal static class IndentedTextWriterExtensions
 
         public void AppendFormatted<T>(T t)
         {
-            codeWriter.Write(t?.ToString());
+            switch (t)
+            {
+                case bool b:
+                    codeWriter.WriteAsBool(b);
+                    break;
+                case byte b:
+                    codeWriter.WriteAsByte(b);
+                    break;
+                case short s:
+                    codeWriter.WriteAsInt16(s);
+                    break;
+                case ushort us:
+                    codeWriter.WriteAsUInt16(us);
+                    break;
+                case int i:
+                    codeWriter.WriteAsInt32(i);
+                    break;
+                case uint ui:
+                    codeWriter.WriteAsUInt32(ui);
+                    break;
+                case long l:
+                    codeWriter.WriteAsInt64(l);
+                    break;
+                case ulong ul:
+                    codeWriter.WriteAsUInt64(ul);
+                    break;
+                case float s:
+                    codeWriter.WriteAsSingle(s);
+                    break;
+                case double d:
+                    codeWriter.WriteAsDouble(d);
+                    break;
+                case decimal d:
+                    codeWriter.WriteAsDecimal(d);
+                    break;
+                case sbyte sb:
+                    codeWriter.WriteAsSByte(sb);
+                    break;
+                case char:
+                case string:
+                    // Don't do anything special with these
+                default:
+                    if (t is not null)
+                        codeWriter.Write(t);
+                    break;
+            }
         }
 
         public void AppendFormatted<T>(T t, string format) where T : IFormattable
         {
-            codeWriter.Write(format, t);
+            codeWriter.Write($"{{0:{format}}}", t);
         }
 
         public void AppendFormatted<T>(T t, int alignment, string format) where T : IFormattable
         {
-            var formatString = $"{alignment}:{format}";
-            codeWriter.Write(formatString, t);
+            codeWriter.Write($"{{0,{alignment}:{format}}}", t);
         }
 
         public void AppendFormatted(IEnumerable<string> sequence)

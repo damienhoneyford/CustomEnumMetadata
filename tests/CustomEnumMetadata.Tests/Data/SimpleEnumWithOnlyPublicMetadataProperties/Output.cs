@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumWithOnlyPublicMetadataPropertiesExtensions
+public static partial class SimpleEnumWithOnlyPublicMetadataPropertiesExtensions
 {
     extension(SimpleEnumWithOnlyPublicMetadataProperties enumValue)
     {

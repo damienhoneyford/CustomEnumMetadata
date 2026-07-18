@@ -135,7 +135,7 @@ public class GeneratorTestAttributeDataTypesAttribute : Attribute, ITestDataSour
                 getValueOrDefaultTypeName += nullableAnnotation;
                 getValueOrDefaultResultNullability = "[return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]";
             }
-            var output = templateOutput
+            var output = templateOutput!
                 .Replace("{{TryGetValueDataTypeAndModifier}}", tryGetValueTypeNameAndModifier)
                 .Replace("{{GetValueOrDefaultResultNullability}}", getValueOrDefaultResultNullability)
                 .Replace("{{GetValueOrDefaultDataType}}", getValueOrDefaultTypeName)
@@ -166,7 +166,7 @@ public class GeneratorTestAttributeDataTypesAttribute : Attribute, ITestDataSour
             var getValueOrDefaultTypeName = typeName;
             var getValueTypeName = typeName;
 
-            var output = templateOutput
+            var output = templateOutput!
                 .Replace("{{TryGetValueDataTypeAndModifier}}", tryGetValueTypeNameAndModifier)
                 .Replace("{{GetValueOrDefaultResultNullability}}", "")
                 .Replace("{{GetValueOrDefaultDataType}}", getValueOrDefaultTypeName)

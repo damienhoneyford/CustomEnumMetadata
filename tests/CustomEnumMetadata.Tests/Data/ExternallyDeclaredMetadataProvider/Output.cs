@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class TestEnumExtensions
+public static partial class TestEnumExtensions
 {
     extension(TestEnum enumValue)
     {

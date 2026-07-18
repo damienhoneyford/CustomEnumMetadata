@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumToTestDataTypeExtensions
+public static partial class SimpleEnumToTestDataTypeExtensions
 {
     extension(SimpleEnumToTestDataType enumValue)
     {

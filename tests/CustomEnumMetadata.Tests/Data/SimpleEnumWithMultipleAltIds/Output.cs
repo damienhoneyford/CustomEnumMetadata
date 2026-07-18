@@ -3,7 +3,7 @@
 using System.Collections.Immutable;
 
 [System.CodeDom.Compiler.GeneratedCode("{{GeneratorName}}", "{{GeneratorVersion}}")]
-public static class SimpleEnumWithMultipleAltIdsExtensions
+public static partial class SimpleEnumWithMultipleAltIdsExtensions
 {
     extension(SimpleEnumWithMultipleAltIds enumValue)
     {

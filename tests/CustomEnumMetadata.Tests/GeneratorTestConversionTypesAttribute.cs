@@ -61,7 +61,7 @@ internal class GeneratorTestConversionTypesAttribute : Attribute, ITestDataSourc
                 getValueOrDefaultResultNullability = "[return: System.Diagnostics.CodeAnalysis.NotNullIfNotNull(nameof(defaultValue))]";
             }
 
-            var output = templateOutput
+            var output = templateOutput!
                 .Replace("{{TryGetValueDataTypeAndModifier}}", tryGetValueTypeNameAndModifier)
                 .Replace("{{GetValueOrDefaultResultNullability}}", getValueOrDefaultResultNullability)
                 .Replace("{{GetValueOrDefaultDataType}}", getValueOrDefaultTypeName)
@@ -84,7 +84,7 @@ internal class GeneratorTestConversionTypesAttribute : Attribute, ITestDataSourc
             var getValueOrDefaultTypeName = typeName;
             var getValueTypeName = typeName;
 
-            var output = templateOutput
+            var output = templateOutput!
                 .Replace("{{TryGetValueDataTypeAndModifier}}", tryGetValueTypeNameAndModifier)
                 .Replace("{{GetValueOrDefaultResultNullability}}", "")
                 .Replace("{{GetValueOrDefaultDataType}}", getValueOrDefaultTypeName)
