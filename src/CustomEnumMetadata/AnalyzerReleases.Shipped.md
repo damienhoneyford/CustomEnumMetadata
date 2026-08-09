@@ -16,3 +16,8 @@ CEM008  | Enum Metadata | Error    | Metadata conversion must be via an `IParsab
 CEM009  | Enum Metadata | Error    | Metadata could not be converted to the specified type
 CEM010  | Enum Metadata | Warning  | Custom Metadata Provider doesn't need to be explicitly registered
 CEM011  | Enum Metadata | Error    | Target enumerated type must be `internal` or `public`
+CEM012  | Enum Metadata | Error    | Explicit singular/plural metadata name must be provided
+CEM013  | Enum Metadata | Error    | Explicit singular/plural metadata name must be unique
+CEM014  | Enum Metadata | Error    | Explicit singular/plural metadata name must be valid C# identifier
+CEM015  | Enum Metadata | Error    | Metadata name cannot be a Standard Enum method name
+CEM016  | Enum Metadata | Error    | Metadata conversion type is invalid or redundant
